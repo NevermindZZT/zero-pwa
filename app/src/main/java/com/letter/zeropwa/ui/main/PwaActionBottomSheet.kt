@@ -68,6 +68,7 @@ fun PwaActionBottomSheet(
     onLaunch: () -> Unit,
     onPinShortcut: () -> Unit,
     onToggleShortcut: () -> Unit,
+    shortcutMenuEnabled: Boolean = true,
     onEdit: () -> Unit,
     onMoveUp: () -> Unit = {},
     onMoveDown: () -> Unit = {},
@@ -198,7 +199,7 @@ fun PwaActionBottomSheet(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                         )
 
-                        // 置顶到长按菜单 (带 Switch 开关与即时状态响应)
+                        // 加入长按快捷菜单 (带 Switch 开关与即时状态响应)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -232,7 +233,11 @@ fun PwaActionBottomSheet(
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = if (isPinned) stringResource(R.string.action_shortcut_pinned) else stringResource(R.string.action_shortcut_unpinned),
+                                    text = when {
+                                        !shortcutMenuEnabled -> stringResource(R.string.action_shortcut_disabled)
+                                        isPinned -> stringResource(R.string.action_shortcut_pinned)
+                                        else -> stringResource(R.string.action_shortcut_unpinned)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

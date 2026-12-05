@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.letter.zeropwa.R
+import com.letter.zeropwa.data.AppThemeState
 import com.letter.zeropwa.data.model.PwaItem
 import kotlinx.coroutines.launch
 import java.io.File
@@ -95,6 +97,7 @@ fun EditPwaDialog(
     var allowMultipleWindows by remember { mutableStateOf(pwa.allowMultipleWindows) }
     var openExternal by remember { mutableStateOf(pwa.openExternalLinksInBrowser) }
     var isPinned by remember { mutableStateOf(pwa.isPinnedToShortcuts) }
+    val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
 
     // 图标重获与自定义状态
     var currentIconUrl by remember { mutableStateOf(pwa.iconUrl) }
@@ -576,7 +579,11 @@ fun EditPwaDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.dialog_opt_long_press), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.dialog_opt_long_press_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = if (shortcutMenuEnabled) stringResource(R.string.dialog_opt_long_press_desc) else stringResource(R.string.action_shortcut_disabled),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         Switch(checked = isPinned, onCheckedChange = { isPinned = it })
                     }

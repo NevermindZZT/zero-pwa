@@ -82,6 +82,7 @@ fun HomeScreen(
     var editingPwa by remember { mutableStateOf<PwaItem?>(null) }
 
     val currentSortOrder by AppThemeState.pwaSortOrder.collectAsState()
+    val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
@@ -188,6 +189,7 @@ fun HomeScreen(
             onLaunch = { viewModel.launchPwa(context, pwa.id, pwa.allowMultipleWindows) },
             onPinShortcut = { viewModel.createPinnedShortcut(context, pwa) },
             onToggleShortcut = { viewModel.togglePinnedToShortcuts(pwa) },
+            shortcutMenuEnabled = shortcutMenuEnabled,
             onEdit = { editingPwa = pwa },
             onMoveUp = { viewModel.movePwaUp(pwa.id) },
             onMoveDown = { viewModel.movePwaDown(pwa.id) },

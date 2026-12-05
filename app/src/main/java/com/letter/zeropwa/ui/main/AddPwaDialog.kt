@@ -52,6 +52,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.letter.zeropwa.R
 import com.letter.zeropwa.data.AppPreferences
+import com.letter.zeropwa.data.AppThemeState
 import com.letter.zeropwa.data.model.PwaItem
 import com.letter.zeropwa.data.parser.PwaCandidate
 
@@ -120,6 +122,7 @@ fun AddPwaDialog(
     var allowMultipleWindows by remember { mutableStateOf(false) }
     var openExternal by remember { mutableStateOf(true) }
     var pinToShortcuts by remember { mutableStateOf(false) }
+    val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -635,7 +638,11 @@ fun AddPwaDialog(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(stringResource(R.string.dialog_opt_long_press), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                        Text(stringResource(R.string.dialog_opt_long_press_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(
+                                            text = if (shortcutMenuEnabled) stringResource(R.string.dialog_opt_long_press_desc) else stringResource(R.string.action_shortcut_disabled),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                     Switch(checked = pinToShortcuts, onCheckedChange = { pinToShortcuts = it })
                                 }

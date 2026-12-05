@@ -22,6 +22,7 @@ data class PwaItem(
     val enableImmersiveStatusBar: Boolean = true,
     val allowMultipleWindows: Boolean = false,
     val openExternalLinksInBrowser: Boolean = true,
+    // 是否已加入桌面图标长按快捷菜单 (仅加入的应用才会出现在菜单中)
     val isPinnedToShortcuts: Boolean = false,
     val sortOrder: Int = 0,
     val lastOpenedAt: Long = 0L,

@@ -144,6 +144,17 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
         db.update(TABLE_NAME, values, "$COL_ID = ?", arrayOf(id.toString()))
     }
 
+    /**
+     * 批量加入 / 移出桌面长按快捷菜单
+     */
+    fun updateAllPinnedShortcut(isPinned: Boolean): Int {
+        val db = writableDatabase
+        val values = ContentValues().apply {
+            put(COL_IS_PINNED_SHORTCUT, if (isPinned) 1 else 0)
+        }
+        return db.update(TABLE_NAME, values, null, null)
+    }
+
     fun updateSortOrder(id: Long, newSortOrder: Int) {
         val db = writableDatabase
         val values = ContentValues().apply {

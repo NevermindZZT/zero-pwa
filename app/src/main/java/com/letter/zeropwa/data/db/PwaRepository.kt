@@ -35,6 +35,12 @@ class PwaRepository private constructor(private val context: Context) {
                 refreshList()
             }
         }
+        // 响应长按快捷菜单总开关变更
+        scope.launch {
+            AppThemeState.shortcutMenuEnabled.collect {
+                refreshList()
+            }
+        }
     }
 
     fun refreshList() {
@@ -96,6 +102,14 @@ class PwaRepository private constructor(private val context: Context) {
 
     suspend fun setPinnedToShortcuts(id: Long, isPinned: Boolean) = withContext(Dispatchers.IO) {
         dbHelper.updatePinnedShortcut(id, isPinned)
+        refreshList()
+    }
+
+    /**
+     * 批量加入 / 移出桌面长按快捷菜单
+     */
+    suspend fun setAllPinnedToShortcuts(isPinned: Boolean) = withContext(Dispatchers.IO) {
+        dbHelper.updateAllPinnedShortcut(isPinned)
         refreshList()
     }
 
@@ -172,8 +186,8 @@ class PwaRepository private constructor(private val context: Context) {
         val current = dbHelper.getById(pwaId) ?: return@withContext false
         val updated = current.copy(iconPath = localPath, iconUrl = iconUrl)
         dbHelper.update(updated)
+        // refreshList 内部会按快捷菜单规则重新同步，避免重复写入错误顺序
         refreshList()
-        PwaShortcutManager.updateDynamicShortcuts(context, _pwaList.value)
         true
     }
 

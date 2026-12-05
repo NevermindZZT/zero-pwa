@@ -43,17 +43,20 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Web
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -66,6 +69,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +91,8 @@ import com.letter.zeropwa.data.AppPreferences
 import com.letter.zeropwa.data.AppThemeMode
 import com.letter.zeropwa.data.AppThemeState
 import com.letter.zeropwa.data.PwaSortOrder
+import com.letter.zeropwa.data.db.PwaRepository
+import kotlinx.coroutines.launch
 
 private const val GITHUB_REPO_URL = "https://github.com/NevermindZZT/zero-pwa"
 
@@ -103,6 +109,12 @@ fun SettingsScreen(
     val themeMode by AppThemeState.themeMode.collectAsState()
     val dynamicColor by AppThemeState.dynamicColor.collectAsState()
     val pwaSortOrder by AppThemeState.pwaSortOrder.collectAsState()
+    val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
+
+    val repository = remember { PwaRepository.getInstance(context) }
+    val pwaList by repository.pwaList.collectAsState()
+    val scope = rememberCoroutineScope()
+    val includedCount = pwaList.count { it.isPinnedToShortcuts }
 
     var defaultImmersive by remember { mutableStateOf(prefs.defaultImmersiveStatusBar) }
     var defaultAllowMulti by remember { mutableStateOf(prefs.defaultAllowMultipleWindows) }
@@ -387,7 +399,74 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. 后台运行与网络保活设置组
+            // 5. 桌面长按快捷菜单设置组
+            SettingsSectionHeader(title = stringResource(R.string.settings_shortcut_menu), icon = Icons.Default.TouchApp)
+            SettingsCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_enable_shortcut_menu),
+                        subtitle = stringResource(R.string.settings_enable_shortcut_menu_desc),
+                        icon = Icons.Default.TouchApp,
+                        checked = shortcutMenuEnabled,
+                        onCheckedChange = { AppThemeState.setShortcutMenuEnabled(context, it) }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+
+                    Text(
+                        text = stringResource(R.string.settings_shortcut_menu_count, includedCount, pwaList.size),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_shortcut_menu_tip),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { scope.launch { repository.setAllPinnedToShortcuts(true) } },
+                            modifier = Modifier.weight(1f),
+                            enabled = shortcutMenuEnabled && pwaList.any { !it.isPinnedToShortcuts },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_shortcut_add_all),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { scope.launch { repository.setAllPinnedToShortcuts(false) } },
+                            modifier = Modifier.weight(1f),
+                            enabled = shortcutMenuEnabled && includedCount > 0,
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_shortcut_remove_all),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    if (shortcutMenuEnabled && includedCount == 0 && pwaList.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.settings_shortcut_menu_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            // 6. 后台运行与网络保活设置组
             SettingsSectionHeader(title = stringResource(R.string.settings_bg_keepalive), icon = Icons.Default.BatteryChargingFull)
             SettingsCard {
                 Column(
@@ -533,7 +612,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 6. 关于与开发者信息
+            // 7. 关于与开发者信息
             SettingsSectionHeader(title = stringResource(R.string.settings_about), icon = Icons.Default.Info)
             SettingsCard {
                 Column(

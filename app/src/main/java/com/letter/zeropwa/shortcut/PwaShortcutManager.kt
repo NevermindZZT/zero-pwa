@@ -17,6 +17,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.letter.zeropwa.R
+import com.letter.zeropwa.data.AppPreferences
 import com.letter.zeropwa.data.db.PwaRepository
 import com.letter.zeropwa.data.model.PwaItem
 import com.letter.zeropwa.ui.container.PwaContainerActivity
@@ -87,16 +88,42 @@ object PwaShortcutManager {
     }
 
     /**
+     * 计算应出现在长按快捷菜单中的 PWA：
+     * - 全局开关关闭时一律为空（不再无条件把全部 PWA 塞进菜单）；
+     * - 仅保留用户显式加入（isPinnedToShortcuts = true）的应用。
+     */
+    fun resolveShortcutItems(pwaList: List<PwaItem>, enabled: Boolean): List<PwaItem> {
+        if (!enabled) return emptyList()
+        return pwaList.filter { it.isPinnedToShortcuts }
+            .sortedWith(
+                compareByDescending<PwaItem> { it.lastOpenedAt }
+                    .thenByDescending { it.createdAt }
+            )
+    }
+
+    /**
+     * 彻底清空桌面长按动态快捷菜单
+     */
+    fun clearDynamicShortcuts(context: Context) {
+        try {
+            ShortcutManagerCompat.removeAllDynamicShortcuts(context)
+        } catch (_: Throwable) {}
+    }
+
+    /**
      * 更新长按应用图标弹出的动态快捷方式列表 (Dynamic Shortcuts)
      */
     fun updateDynamicShortcuts(context: Context, pwaList: List<PwaItem>) {
         try {
+            val enabled = AppPreferences(context).enableShortcutMenu
+            val selected = resolveShortcutItems(pwaList, enabled)
+            if (!enabled || selected.isEmpty()) {
+                clearDynamicShortcuts(context)
+                return
+            }
+
             val maxCount = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context)
-            val sortedList = pwaList.sortedWith(
-                compareByDescending<PwaItem> { it.isPinnedToShortcuts }
-                    .thenByDescending { it.lastOpenedAt }
-                    .thenByDescending { it.createdAt }
-            ).take(maxCount)
+            val sortedList = selected.take(maxCount)
 
             val repo = PwaRepository.getInstance(context)
             val shortcuts = sortedList.map { pwa ->
@@ -108,7 +135,6 @@ object PwaShortcutManager {
                     .setLongLabel(pwa.displayName)
                     .setIcon(icon)
                     .setIntent(createLaunchIntent(context, pwa.id, pwa.allowMultipleWindows))
-                    .setRank(if (pwa.isPinnedToShortcuts) 0 else 1)
                     .build()
             }
 

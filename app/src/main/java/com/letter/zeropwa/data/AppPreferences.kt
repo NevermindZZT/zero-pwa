@@ -56,6 +56,14 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_DEFAULT_SPLASH_SCREEN, true)
         set(value) = prefs.edit().putBoolean(KEY_DEFAULT_SPLASH_SCREEN, value).apply()
 
+    /**
+     * 是否启用桌面图标长按弹出的动态快捷菜单。
+     * 默认开启，但仅「手动加入」的 PWA 才会出现在菜单中。
+     */
+    var enableShortcutMenu: Boolean
+        get() = prefs.getBoolean(KEY_ENABLE_SHORTCUT_MENU, true)
+        set(value) = prefs.edit().putBoolean(KEY_ENABLE_SHORTCUT_MENU, value).apply()
+
     var pwaSortOrder: PwaSortOrder
         get() {
             val name = prefs.getString(KEY_PWA_SORT_ORDER, PwaSortOrder.MANUAL.name)
@@ -75,6 +83,7 @@ class AppPreferences(context: Context) {
         private const val KEY_DEFAULT_FLOATING_HANDLE = "key_default_floating_handle"
         private const val KEY_DEFAULT_SPLASH_SCREEN = "key_default_splash_screen"
         private const val KEY_PWA_SORT_ORDER = "key_pwa_sort_order"
+        private const val KEY_ENABLE_SHORTCUT_MENU = "key_enable_shortcut_menu"
     }
 }
 
@@ -89,12 +98,16 @@ object AppThemeState {
     private val _pwaSortOrder = MutableStateFlow(PwaSortOrder.MANUAL)
     val pwaSortOrder: StateFlow<PwaSortOrder> = _pwaSortOrder.asStateFlow()
 
+    private val _shortcutMenuEnabled = MutableStateFlow(true)
+    val shortcutMenuEnabled: StateFlow<Boolean> = _shortcutMenuEnabled.asStateFlow()
+
     fun init(context: Context) {
         if (!initialized) {
             val prefs = AppPreferences(context.applicationContext)
             _themeMode.value = prefs.themeMode
             _dynamicColor.value = prefs.isDynamicColorEnabled
             _pwaSortOrder.value = prefs.pwaSortOrder
+            _shortcutMenuEnabled.value = prefs.enableShortcutMenu
             initialized = true
         }
     }
@@ -115,5 +128,11 @@ object AppThemeState {
         val prefs = AppPreferences(context.applicationContext)
         prefs.pwaSortOrder = order
         _pwaSortOrder.value = order
+    }
+
+    fun setShortcutMenuEnabled(context: Context, enabled: Boolean) {
+        val prefs = AppPreferences(context.applicationContext)
+        prefs.enableShortcutMenu = enabled
+        _shortcutMenuEnabled.value = enabled
     }
 }
