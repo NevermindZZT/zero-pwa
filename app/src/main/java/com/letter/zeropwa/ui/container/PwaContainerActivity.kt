@@ -319,11 +319,14 @@ class PwaContainerActivity : AppCompatActivity() {
         val primaryColor = pwa.themeColor ?: AndroidColor.parseColor("#1C1B1F")
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val td = ActivityManager.TaskDescription.Builder()
+                val builder = ActivityManager.TaskDescription.Builder()
                     .setLabel(pwa.displayName)
                     .setPrimaryColor(primaryColor)
-                    .build()
-                setTaskDescription(td)
+                // Android 13+ 必须显式设置任务图标，否则多任务卡片会回退为宿主应用 (Zero PWA) 的默认图标
+                if (iconBitmap != null) {
+                    builder.setIcon(android.graphics.drawable.Icon.createWithBitmap(iconBitmap))
+                }
+                setTaskDescription(builder.build())
             } else {
                 @Suppress("DEPRECATION")
                 val td = ActivityManager.TaskDescription(pwa.displayName, iconBitmap, primaryColor)
