@@ -3,7 +3,6 @@ package com.letter.zeropwa.ui.container
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -12,7 +11,6 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -116,6 +114,12 @@ class PwaContainerActivity : AppCompatActivity() {
     private var webView: WebView? = null
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var lastBackPressTime = 0L
+    private var pendingDownloadAction: (() -> Unit)? = null
+    private val downloadManager by lazy { PwaDownloadManager.getInstance(applicationContext) }
+
+    companion object {
+        private const val REQUEST_CODE_WRITE_STORAGE = 1001
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -187,6 +191,16 @@ class PwaContainerActivity : AppCompatActivity() {
                     },
                     onDownloadRequested = { url, userAgent, contentDisposition, mimeType ->
                         handleDownload(url, userAgent, contentDisposition, mimeType)
+                    },
+                    onEnqueueHttpDownload = { url, fileName, mimeType, referer, userAgent ->
+                        enqueueHttpDownloadWithPermission(
+                            url = url,
+                            userAgent = userAgent,
+                            contentDisposition = null,
+                            mimeType = mimeType,
+                            suggestedFileName = fileName,
+                            referer = referer
+                        )
                     },
                     onApplyTheme = { pwa, iconBitmap ->
                         applyTaskDescriptionAndOrientation(pwa, iconBitmap)
@@ -356,21 +370,131 @@ class PwaContainerActivity : AppCompatActivity() {
         contentDisposition: String,
         mimeType: String
     ) {
-        try {
-            val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
-            val request = DownloadManager.Request(Uri.parse(url)).apply {
-                setMimeType(mimeType)
-                addRequestHeader("User-Agent", userAgent)
-                setDescription(getString(R.string.container_downloading))
-                setTitle(filename)
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+        val trimmedUrl = url.trim()
+        // blob:/data: 无法交给系统 DownloadManager，交由页面脚本读取并分片回传保存
+        if (PwaDownloadUtils.isBlobUrl(trimmedUrl) || PwaDownloadUtils.isDataUrl(trimmedUrl)) {
+            val guessed = try {
+                URLUtil.guessFileName(trimmedUrl, contentDisposition, mimeType)
+            } catch (_: Exception) {
+                "download"
             }
-            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            dm.enqueue(request)
-            Toast.makeText(this, getString(R.string.container_download_started, filename), Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, getString(R.string.container_download_failed, e.message.orEmpty()), Toast.LENGTH_SHORT).show()
+            val fileName = when {
+                !contentDisposition.isNullOrBlank() -> guessed
+                guessed.isBlank() || guessed == "downloadfile.bin" -> "download"
+                else -> guessed
+            }
+            triggerJsBlobDownload(trimmedUrl, fileName, mimeType)
+            return
+        }
+        if (!PwaDownloadUtils.isHttpUrl(trimmedUrl)) {
+            Toast.makeText(
+                this,
+                getString(R.string.container_download_failed, trimmedUrl),
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        enqueueHttpDownloadWithPermission(
+            url = trimmedUrl,
+            userAgent = userAgent,
+            contentDisposition = contentDisposition,
+            mimeType = mimeType,
+            referer = webView?.url
+        )
+    }
+
+    /**
+     * 统一入口：Android 9 及以下如缺少存储权限，先申请权限并在授权后继续提交下载；
+     * 其余情况直接交给 DownloadManager。可从任意线程调用，返回链接是否可下载。
+     */
+    private fun enqueueHttpDownloadWithPermission(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?,
+        suggestedFileName: String? = null,
+        referer: String? = null
+    ): Boolean {
+        val trimmedUrl = url.trim()
+        if (!PwaDownloadUtils.isHttpUrl(trimmedUrl)) return false
+        runOnUiThread {
+            val startDownload = {
+                downloadManager.enqueueHttpDownload(
+                    url = trimmedUrl,
+                    userAgent = userAgent,
+                    contentDisposition = contentDisposition,
+                    mimeType = mimeType,
+                    suggestedFileName = suggestedFileName,
+                    referer = referer
+                )
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    this,
+                    android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingDownloadAction = { startDownload() }
+                androidx.core.app.ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                    REQUEST_CODE_WRITE_STORAGE
+                )
+            } else {
+                startDownload()
+            }
+        }
+        return true
+    }
+
+    /**
+     * 将无法由 DownloadManager 直接处理的 blob:/data: 下载交由页面脚本读取后回传原生保存。
+     */
+    private fun triggerJsBlobDownload(url: String, fileName: String, mimeType: String) {
+        val wv = webView
+        if (wv == null) {
+            Toast.makeText(
+                this,
+                getString(R.string.container_download_failed, "blob or data url"),
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val urlArg = org.json.JSONObject.quote(url)
+        val nameArg = org.json.JSONObject.quote(fileName)
+        val mimeArg = org.json.JSONObject.quote(mimeType)
+        val invoke = "(function(){ if (typeof window.__zeroPwaHandleDownloadUrl === 'function') { window.__zeroPwaHandleDownloadUrl(" +
+            urlArg + ", " + nameArg + ", " + mimeArg + "); return 'ok'; } return 'missing'; })()"
+        wv.evaluateJavascript(invoke) { result ->
+            if (result?.contains("missing") == true) {
+                wv.evaluateJavascript(PwaDownloadScript.INTERCEPTOR_JS) {
+                    wv.evaluateJavascript(
+                        "window.__zeroPwaHandleDownloadUrl(" + urlArg + ", " + nameArg + ", " + mimeArg + ")",
+                        null
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CODE_WRITE_STORAGE) {
+            val action = pendingDownloadAction
+            pendingDownloadAction = null
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                action?.invoke()
+            } else {
+                Toast.makeText(
+                    this,
+                    getString(R.string.container_download_permission_denied),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -462,6 +586,7 @@ fun PwaContainerScreen(
     onSetupWebView: (WebView) -> Unit,
     onOpenFileChooser: (ValueCallback<Array<Uri>>?, WebChromeClient.FileChooserParams?) -> Boolean,
     onDownloadRequested: (url: String, userAgent: String, contentDisposition: String, mimeType: String) -> Unit,
+    onEnqueueHttpDownload: (url: String, fileName: String, mimeType: String, referer: String, userAgent: String) -> Boolean,
     onApplyTheme: (PwaItem, Bitmap?) -> Unit,
     onBackPressed: () -> Unit,
     onClose: () -> Unit
@@ -715,6 +840,15 @@ fun PwaContainerScreen(
                                 "__zeroPwaStatusBarBridge"
                             )
 
+                            // 注册下载桥接接口：供页面脚本回传 blob/data 下载并直接触发 http(s) 下载
+                            addJavascriptInterface(
+                                PwaDownloadJsBridge(
+                                    PwaDownloadManager.getInstance(ctx),
+                                    onEnqueueHttpDownload
+                                ),
+                                "__zeroPwaDownloadBridge"
+                            )
+
                             // 下载监听器
                             setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                                 onDownloadRequested(url, userAgent, contentDisposition, mimeType)
@@ -775,6 +909,9 @@ fun PwaContainerScreen(
                                         """.trimIndent(),
                                         null
                                     )
+
+                                    // 注入下载拦截脚本，接管 blob:/data: 与带 download 属性的下载链接
+                                    evaluateJavascript(PwaDownloadScript.INTERCEPTOR_JS, null)
                                 },
                                 onPageFinishedListener = { url ->
                                     currentUrl = url
@@ -808,6 +945,9 @@ fun PwaContainerScreen(
                                         """.trimIndent(),
                                         null
                                     )
+                                    // 确保下载拦截脚本在页面完全就绪后依然生效（部分页面首帧注入时机较早会被覆盖）
+                                    evaluateJavascript(PwaDownloadScript.INTERCEPTOR_JS, null)
+
                                     // 仅当用户未显式设置主题色时，才尝试提取页面动态更新的 theme-color
                                     if (currentPwa.themeColor == null) {
                                         evaluateJavascript(

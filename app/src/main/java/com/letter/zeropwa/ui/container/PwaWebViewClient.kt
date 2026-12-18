@@ -55,8 +55,10 @@ class PwaWebViewClient(
         val urlString = uri.toString()
         val scheme = uri.scheme?.lowercase() ?: ""
 
-        // 非 http/https 协议（如 mailto:, tel:, intent: 等）交由系统处理
-        if (scheme != "http" && scheme != "https") {
+        // WebView 自身可处理的协议（含 blob:/data: 下载链接）必须交还给 WebView 处理，
+        // 绝不能当作外部应用链接塞给 Intent，否则点击下载会被静默吞掉。
+        if (!PwaDownloadUtils.isWebViewInternalScheme(scheme)) {
+            // 非 WebView 协议（如 mailto:, tel:, intent: 等）交由系统处理
             return try {
                 val intent = Intent(Intent.ACTION_VIEW, uri).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -68,8 +70,11 @@ class PwaWebViewClient(
             }
         }
 
-        // 外链处理
-        if (pwa.openExternalLinksInBrowser && isExternalUrl(urlString)) {
+        // 外链处理（仅针对 http/https 主页面导航）
+        if ((scheme == "http" || scheme == "https") &&
+            pwa.openExternalLinksInBrowser &&
+            isExternalUrl(urlString)
+        ) {
             return try {
                 val intent = Intent(Intent.ACTION_VIEW, uri).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
