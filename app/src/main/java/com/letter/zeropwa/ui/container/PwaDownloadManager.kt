@@ -331,7 +331,13 @@ class PwaDownloadJsBridge(
             suggestedFileName = fileName,
             referer = referer
         )
-    }
+    },
+    private val requestBlobDownload: (
+        transferId: String,
+        fileName: String,
+        mimeType: String,
+        referer: String
+    ) -> Boolean = { _, _, _, _ -> false }
 ) {
 
     @android.webkit.JavascriptInterface
@@ -365,5 +371,22 @@ class PwaDownloadJsBridge(
         mimeType.orEmpty(),
         referer.orEmpty(),
         userAgent.orEmpty()
+    )
+
+    /**
+     * 页面请求下载 blob:/data: 文件时先触发二次确认；
+     * 用户确认后原生再回调页面脚本开始分片传输。
+     */
+    @android.webkit.JavascriptInterface
+    fun requestBlobDownload(
+        transferId: String?,
+        fileName: String?,
+        mimeType: String?,
+        referer: String?
+    ): Boolean = requestBlobDownload(
+        transferId.orEmpty(),
+        fileName.orEmpty(),
+        mimeType.orEmpty(),
+        referer.orEmpty()
     )
 }

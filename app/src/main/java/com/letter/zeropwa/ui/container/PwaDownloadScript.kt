@@ -125,6 +125,130 @@ object PwaDownloadScript {
     }
     window.__zeroPwaHandleDownloadUrl = handleDownloadUrl;
 
+    var pendingTransfers = {};
+    var nextTransferId = 1;
+
+    function requestConfirmedTransfer(url, fileName, mimeType) {
+        var b = bridge();
+        if (!b || typeof b.requestBlobDownload !== 'function') return false;
+        var id = 'blob_' + (nextTransferId++);
+        var name = safeName(fileName);
+        var mime = cleanMime(mimeType);
+        var entry = {
+            fileName: name,
+            mimeType: mime,
+            state: 'loading',
+            approved: false,
+            base64: null,
+            isData: false,
+            dataUrl: null,
+            sourceUrl: url
+        };
+        pendingTransfers[id] = entry;
+
+        // 点击瞬间立刻读取 Blob 内容，避免页面在点击后立刻 revokeObjectURL 导致数据丢失
+        var startIfReady = function() {
+            try {
+                if (!pendingTransfers[id] || !entry.approved) return;
+                if (entry.state === 'ready' && !entry.isData) {
+                    delete pendingTransfers[id];
+                    transferBase64(entry.base64, entry.fileName, entry.mimeType, entry.sourceUrl);
+                } else if (entry.state === 'error') {
+                    delete pendingTransfers[id];
+                }
+            } catch (e) {}
+        };
+        entry.tryStart = startIfReady;
+
+        if (url.indexOf('data:') === 0) {
+            entry.isData = true;
+            entry.dataUrl = url;
+            entry.state = 'ready';
+        } else if (url.indexOf('blob:') === 0) {
+            try {
+                var xhr = new XMLHttpRequest();
+                xhr.open('GET', url, true);
+                xhr.responseType = 'blob';
+                xhr.onload = function() {
+                    try {
+                        var blob = xhr.response;
+                        if (!blob) {
+                            entry.state = 'error';
+                            startIfReady();
+                            return;
+                        }
+                        if (blob.type) {
+                            entry.mimeType = cleanMime(blob.type);
+                        }
+                        var reader = new FileReader();
+                        reader.onload = function() {
+                            try {
+                                var result = reader.result || '';
+                                var comma = result.indexOf(',');
+                                entry.base64 = comma >= 0 ? result.substring(comma + 1) : '';
+                                entry.state = 'ready';
+                            } catch (e) {
+                                entry.state = 'error';
+                            }
+                            startIfReady();
+                        };
+                        reader.onerror = function() {
+                            entry.state = 'error';
+                            startIfReady();
+                        };
+                        reader.readAsDataURL(blob);
+                    } catch (e) {
+                        entry.state = 'error';
+                        startIfReady();
+                    }
+                };
+                xhr.onerror = function() {
+                    entry.state = 'error';
+                    startIfReady();
+                };
+                xhr.send();
+            } catch (e) {
+                entry.state = 'error';
+            }
+        } else {
+            delete pendingTransfers[id];
+            return false;
+        }
+
+        try {
+            var ok = b.requestBlobDownload(id, name, mime, location.href || '');
+            if (!ok) {
+                delete pendingTransfers[id];
+                return false;
+            }
+            return true;
+        } catch (e) {
+            delete pendingTransfers[id];
+            return false;
+        }
+    }
+
+    window.__zeroPwaStartPendingTransfer = function(id) {
+        try {
+            var entry = pendingTransfers[id];
+            if (!entry) return false;
+            entry.approved = true;
+            if (entry.isData) {
+                delete pendingTransfers[id];
+                downloadDataUrl(entry.dataUrl, entry.fileName, entry.mimeType, entry.dataUrl);
+                return true;
+            }
+            if (entry.tryStart) entry.tryStart();
+            return true;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    window.__zeroPwaCancelPendingTransfer = function(id) {
+        try { delete pendingTransfers[id]; } catch (e) {}
+    };
+
     document.addEventListener('click', function(event) {
         try {
             var target = event.target;
@@ -142,7 +266,15 @@ object PwaDownloadScript {
             if (isBlob || isData) {
                 event.preventDefault();
                 event.stopPropagation();
-                handleDownloadUrl(absUrl, anchor.getAttribute('download') || '', anchor.getAttribute('type') || '');
+                var requested = requestConfirmedTransfer(
+                    absUrl,
+                    anchor.getAttribute('download') || '',
+                    anchor.getAttribute('type') || ''
+                );
+                if (!requested) {
+                    // 桥接不可用时降级为直接保存，避免点击完全无响应
+                    handleDownloadUrl(absUrl, anchor.getAttribute('download') || '', anchor.getAttribute('type') || '');
+                }
                 return;
             }
 

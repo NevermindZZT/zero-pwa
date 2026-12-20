@@ -59,10 +59,22 @@ class PwaDownloadUtilsTest {
     }
 
     @Test
+    fun extractHostForConfirmationDialog() {
+        assertEquals("example.com", PwaDownloadUtils.extractHost("https://example.com/a/b.pdf"))
+        assertEquals("sub.example.com", PwaDownloadUtils.extractHost(" http://sub.example.com:8080/x "))
+        assertEquals("", PwaDownloadUtils.extractHost(""))
+        assertEquals("", PwaDownloadUtils.extractHost(null))
+    }
+
+    @Test
     fun interceptorScriptExposesBridgeHooks() {
         val script = PwaDownloadScript.INTERCEPTOR_JS
         assertTrue(script.contains("__zeroPwaDownloadBridge"))
         assertTrue(script.contains("__zeroPwaHandleDownloadUrl"))
         assertTrue(script.contains("hasAttribute('download')"))
+        // 下载前二次确认：脚本需先请求原生确认，再在用户同意后开始传输
+        assertTrue(script.contains("requestBlobDownload"))
+        assertTrue(script.contains("__zeroPwaStartPendingTransfer"))
+        assertTrue(script.contains("__zeroPwaCancelPendingTransfer"))
     }
 }

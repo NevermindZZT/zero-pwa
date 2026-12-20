@@ -156,6 +156,13 @@
     <string name="container_download_saved">文件已保存到下载目录：%1$s</string>
     <string name="container_download_saved_app">文件已保存到应用目录：%1$s</string>
     <string name="container_download_permission_denied">缺少存储权限，无法保存文件</string>
+    <string name="download_confirm_title">确认下载</string>
+    <string name="download_confirm_message">是否下载文件「%1$s」？</string>
+    <string name="download_confirm_source">来源：%1$s</string>
+    <string name="download_confirm_hint">确认后将调用系统下载器保存到系统下载目录。</string>
+    <string name="download_confirm_blob_note">该文件由网页本地生成，确认后将直接保存到系统下载目录。</string>
+    <string name="download_confirm_confirm">下载</string>
+    <string name="download_confirm_cancel">取消</string>
     <string name="container_link_copied">链接已复制</string>
     <string name="container_cannot_open_browser">无法打开浏览器</string>
     <string name="container_double_back_exit">再按一次退出应用</string>

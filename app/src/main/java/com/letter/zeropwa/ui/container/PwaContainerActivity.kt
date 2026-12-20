@@ -32,6 +32,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,10 +50,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,6 +65,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +100,15 @@ import com.letter.zeropwa.ui.theme.ZeroPwaTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private data class PendingDownloadRequest(
+    val fileName: String,
+    val mimeType: String,
+    val sourceHost: String,
+    val isBlobOrData: Boolean,
+    val onConfirm: () -> Unit,
+    val onCancel: (() -> Unit)? = null
+)
+
 class PwaContainerActivity : AppCompatActivity() {
 
     override fun attachBaseContext(newBase: Context) {
@@ -116,6 +129,9 @@ class PwaContainerActivity : AppCompatActivity() {
     private var lastBackPressTime = 0L
     private var pendingDownloadAction: (() -> Unit)? = null
     private val downloadManager by lazy { PwaDownloadManager.getInstance(applicationContext) }
+
+    private var pendingDownloadRequest by mutableStateOf<PendingDownloadRequest?>(null)
+    private val pendingDownloadQueue = ArrayDeque<PendingDownloadRequest>()
 
     companion object {
         private const val REQUEST_CODE_WRITE_STORAGE = 1001
@@ -193,7 +209,7 @@ class PwaContainerActivity : AppCompatActivity() {
                         handleDownload(url, userAgent, contentDisposition, mimeType)
                     },
                     onEnqueueHttpDownload = { url, fileName, mimeType, referer, userAgent ->
-                        enqueueHttpDownloadWithPermission(
+                        requestHttpDownloadWithConfirmation(
                             url = url,
                             userAgent = userAgent,
                             contentDisposition = null,
@@ -202,11 +218,24 @@ class PwaContainerActivity : AppCompatActivity() {
                             referer = referer
                         )
                     },
+                    onRequestBlobDownload = { transferId, fileName, mimeType, referer ->
+                        requestBlobDownloadWithConfirmation(
+                            transferId = transferId,
+                            fileName = fileName,
+                            mimeType = mimeType,
+                            referer = referer
+                        )
+                    },
                     onApplyTheme = { pwa, iconBitmap ->
                         applyTaskDescriptionAndOrientation(pwa, iconBitmap)
                     },
                     onBackPressed = { handleAppBackPressed() },
                     onClose = { handleFinishWithDoubleBack() }
+                )
+                DownloadConfirmDialog(
+                    request = pendingDownloadRequest,
+                    onConfirm = { resolveDownloadConfirmation(true) },
+                    onCancel = { resolveDownloadConfirmation(false) }
                 )
             }
         }
@@ -371,7 +400,7 @@ class PwaContainerActivity : AppCompatActivity() {
         mimeType: String
     ) {
         val trimmedUrl = url.trim()
-        // blob:/data: 无法交给系统 DownloadManager，交由页面脚本读取并分片回传保存
+        // blob:/data: 无法交给系统 DownloadManager，确认后交由页面脚本读取并分片回传保存
         if (PwaDownloadUtils.isBlobUrl(trimmedUrl) || PwaDownloadUtils.isDataUrl(trimmedUrl)) {
             val guessed = try {
                 URLUtil.guessFileName(trimmedUrl, contentDisposition, mimeType)
@@ -383,7 +412,15 @@ class PwaContainerActivity : AppCompatActivity() {
                 guessed.isBlank() || guessed == "downloadfile.bin" -> "download"
                 else -> guessed
             }
-            triggerJsBlobDownload(trimmedUrl, fileName, mimeType)
+            enqueueDownloadConfirmation(
+                PendingDownloadRequest(
+                    fileName = PwaDownloadUtils.sanitizeFileName(fileName),
+                    mimeType = mimeType,
+                    sourceHost = PwaDownloadUtils.extractHost(webView?.url),
+                    isBlobOrData = true,
+                    onConfirm = { triggerJsBlobDownload(trimmedUrl, fileName, mimeType) }
+                )
+            )
             return
         }
         if (!PwaDownloadUtils.isHttpUrl(trimmedUrl)) {
@@ -394,13 +431,119 @@ class PwaContainerActivity : AppCompatActivity() {
             ).show()
             return
         }
-        enqueueHttpDownloadWithPermission(
+        requestHttpDownloadWithConfirmation(
             url = trimmedUrl,
             userAgent = userAgent,
             contentDisposition = contentDisposition,
             mimeType = mimeType,
             referer = webView?.url
         )
+    }
+
+    /**
+     * 下载前二次确认：HTTP(S) 链接在用户确认后交给系统 DownloadManager 下载。
+     */
+    private fun requestHttpDownloadWithConfirmation(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?,
+        suggestedFileName: String? = null,
+        referer: String? = null
+    ): Boolean {
+        val trimmedUrl = url.trim()
+        if (!PwaDownloadUtils.isHttpUrl(trimmedUrl)) return false
+        val guessed = try {
+            URLUtil.guessFileName(trimmedUrl, contentDisposition, mimeType)
+        } catch (_: Exception) {
+            "download"
+        }
+        val rawName = if (!suggestedFileName.isNullOrBlank()) suggestedFileName else guessed
+        val displayName = PwaDownloadUtils.sanitizeFileName(rawName.takeIf { it.isNotBlank() })
+        val sourceHost = PwaDownloadUtils.extractHost(referer).ifBlank {
+            PwaDownloadUtils.extractHost(trimmedUrl)
+        }
+        enqueueDownloadConfirmation(
+            PendingDownloadRequest(
+                fileName = displayName,
+                mimeType = mimeType.orEmpty(),
+                sourceHost = sourceHost,
+                isBlobOrData = false,
+                onConfirm = {
+                    enqueueHttpDownloadWithPermission(
+                        url = trimmedUrl,
+                        userAgent = userAgent,
+                        contentDisposition = contentDisposition,
+                        mimeType = mimeType,
+                        suggestedFileName = suggestedFileName,
+                        referer = referer
+                    )
+                }
+            )
+        )
+        return true
+    }
+
+    /**
+     * 页面 blob:/data: 下载的二次确认；确认后回调页面脚本开始分片传输，
+     * 取消则丢弃页面内存中的待下载数据。
+     */
+    private fun requestBlobDownloadWithConfirmation(
+        transferId: String,
+        fileName: String,
+        mimeType: String,
+        referer: String
+    ): Boolean {
+        if (transferId.isBlank()) return false
+        val displayName = PwaDownloadUtils.sanitizeFileName(fileName.takeIf { it.isNotBlank() })
+        val idArg = org.json.JSONObject.quote(transferId)
+        enqueueDownloadConfirmation(
+            PendingDownloadRequest(
+                fileName = displayName,
+                mimeType = mimeType,
+                sourceHost = PwaDownloadUtils.extractHost(referer),
+                isBlobOrData = true,
+                onConfirm = {
+                    webView?.evaluateJavascript(
+                        "(function(){ if (typeof window.__zeroPwaStartPendingTransfer === 'function') { window.__zeroPwaStartPendingTransfer(" +
+                            idArg + "); } })()",
+                        null
+                    )
+                },
+                onCancel = {
+                    webView?.evaluateJavascript(
+                        "(function(){ if (typeof window.__zeroPwaCancelPendingTransfer === 'function') { window.__zeroPwaCancelPendingTransfer(" +
+                            idArg + "); } })()",
+                        null
+                    )
+                }
+            )
+        )
+        return true
+    }
+
+    private fun enqueueDownloadConfirmation(request: PendingDownloadRequest) {
+        runOnUiThread {
+            if (pendingDownloadRequest == null) {
+                pendingDownloadRequest = request
+            } else {
+                pendingDownloadQueue.addLast(request)
+            }
+        }
+    }
+
+    private fun resolveDownloadConfirmation(approved: Boolean) {
+        val current = pendingDownloadRequest ?: return
+        pendingDownloadRequest = null
+        if (approved) {
+            current.onConfirm()
+        } else {
+            current.onCancel?.invoke()
+        }
+        val next = pendingDownloadQueue.removeFirstOrNull()
+        if (next != null) {
+            pendingDownloadRequest = next
+        }
     }
 
     /**
@@ -587,6 +730,7 @@ fun PwaContainerScreen(
     onOpenFileChooser: (ValueCallback<Array<Uri>>?, WebChromeClient.FileChooserParams?) -> Boolean,
     onDownloadRequested: (url: String, userAgent: String, contentDisposition: String, mimeType: String) -> Unit,
     onEnqueueHttpDownload: (url: String, fileName: String, mimeType: String, referer: String, userAgent: String) -> Boolean,
+    onRequestBlobDownload: (transferId: String, fileName: String, mimeType: String, referer: String) -> Boolean,
     onApplyTheme: (PwaItem, Bitmap?) -> Unit,
     onBackPressed: () -> Unit,
     onClose: () -> Unit
@@ -844,7 +988,8 @@ fun PwaContainerScreen(
                             addJavascriptInterface(
                                 PwaDownloadJsBridge(
                                     PwaDownloadManager.getInstance(ctx),
-                                    onEnqueueHttpDownload
+                                    onEnqueueHttpDownload,
+                                    onRequestBlobDownload
                                 ),
                                 "__zeroPwaDownloadBridge"
                             )
@@ -1179,4 +1324,52 @@ fun PwaContainerScreen(
             }
         }
     }
+}
+
+@Composable
+private fun DownloadConfirmDialog(
+    request: PendingDownloadRequest?,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val current = request ?: return
+    AlertDialog(
+        onDismissRequest = onCancel,
+        icon = { Icon(Icons.Default.Download, contentDescription = null) },
+        title = { Text(stringResource(R.string.download_confirm_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.download_confirm_message, current.fileName),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (current.sourceHost.isNotBlank()) {
+                    Text(
+                        text = stringResource(R.string.download_confirm_source, current.sourceHost),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = if (current.isBlobOrData) {
+                        stringResource(R.string.download_confirm_blob_note)
+                    } else {
+                        stringResource(R.string.download_confirm_hint)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.download_confirm_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.download_confirm_cancel))
+            }
+        }
+    )
 }

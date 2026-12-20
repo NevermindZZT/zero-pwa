@@ -37,6 +37,20 @@ object PwaDownloadUtils {
         return if (MIME_PATTERN.matches(cleaned)) cleaned else DEFAULT_MIME
     }
 
+    /**
+     * 提取用于下载确认弹窗展示的来源主机名。
+     */
+    fun extractHost(url: String?): String {
+        val trimmed = url?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+        return try {
+            val uri = java.net.URI(trimmed)
+            uri.host?.takeIf { it.isNotBlank() } ?: uri.scheme.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     fun sanitizeFileName(rawName: String?, fallback: String = "download"): String {
         val candidate = rawName
             ?.substringAfterLast('/')
