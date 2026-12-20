@@ -77,6 +77,21 @@
     <string name="dialog_opt_long_press_desc">长按桌面上的应用图标时在快捷菜单中显示</string>
     <string name="dialog_opt_open_external">外部链接调用系统浏览器</string>
     <string name="dialog_opt_open_external_desc">离开本站范围的链接由系统默认浏览器接管</string>
+    <string name="dialog_opt_background_keepalive">后台保持连接</string>
+    <string name="dialog_opt_background_keepalive_desc">退到后台后继续运行网页并保持 WebSocket 连接。会显示常驻通知并增加耗电；仅在应用已打开且任务仍在最近任务中时生效</string>
+    <string name="keepalive_notification_permission_missing">未授予通知权限，常驻通知不会显示</string>
+    <string name="keepalive_notification_grant">授权</string>
+    <string name="keepalive_notification_open_settings">去设置</string>
+    <string name="keepalive_battery_warning">尚未忽略电池优化，锁屏或深度休眠时连接可能被系统断开</string>
+    <string name="keepalive_battery_open_settings">去设置</string>
+    <string name="keepalive_notification_channel_name">后台保持连接</string>
+    <string name="keepalive_notification_channel_desc">PWA 在后台保持连接时的常驻通知</string>
+    <string name="keepalive_notification_title">正在后台保持连接</string>
+    <string name="keepalive_notification_single">%1$s 正在后台保持连接</string>
+    <string name="keepalive_notification_multiple">%1$s 等 %2$d 个应用正在后台保持连接</string>
+    <string name="keepalive_notification_stop">停止</string>
+    <string name="web_notification_channel_name">PWA 网页通知</string>
+    <string name="web_notification_channel_desc">由 PWA 网页发送的通知</string>
     <string name="dialog_confirm_add">确认添加为此 PWA</string>
     <string name="dialog_confirm_save">保存配置修改</string>
 

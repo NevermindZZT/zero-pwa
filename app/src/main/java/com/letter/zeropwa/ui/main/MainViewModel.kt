@@ -8,6 +8,7 @@ import com.letter.zeropwa.data.db.PwaRepository
 import com.letter.zeropwa.data.model.PwaItem
 import com.letter.zeropwa.data.parser.PwaCandidate
 import com.letter.zeropwa.data.parser.PwaManifestParser
+import com.letter.zeropwa.keepalive.PwaKeepAliveCoordinator
 import com.letter.zeropwa.shortcut.PwaShortcutManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,7 +72,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         enableImmersiveStatusBar: Boolean = true,
         allowMultipleWindows: Boolean = false,
         openExternalInBrowser: Boolean = true,
-        isPinnedToShortcuts: Boolean = false
+        isPinnedToShortcuts: Boolean = false,
+        enableBackgroundKeepAlive: Boolean = false
     ) {
         viewModelScope.launch {
             val itemToInsert = PwaItem(
@@ -93,7 +95,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 enableImmersiveStatusBar = enableImmersiveStatusBar,
                 allowMultipleWindows = allowMultipleWindows,
                 openExternalLinksInBrowser = openExternalInBrowser,
-                isPinnedToShortcuts = isPinnedToShortcuts
+                isPinnedToShortcuts = isPinnedToShortcuts,
+                enableBackgroundKeepAlive = enableBackgroundKeepAlive
             )
 
             val insertedId = repository.insert(itemToInsert)
@@ -131,14 +134,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             enableImmersiveStatusBar = item.enableImmersiveStatusBar,
                             allowMultipleWindows = item.allowMultipleWindows,
                             openExternalLinksInBrowser = item.openExternalLinksInBrowser,
-                            isPinnedToShortcuts = item.isPinnedToShortcuts
+                            isPinnedToShortcuts = item.isPinnedToShortcuts,
+                            enableBackgroundKeepAlive = item.enableBackgroundKeepAlive
                         )
                     )
+                    if (!item.enableBackgroundKeepAlive) {
+                        PwaKeepAliveCoordinator.stopSessionsForPwa(item.id)
+                    }
                     onComplete?.invoke(true)
                     return@launch
                 }
             }
             repository.update(item)
+            if (!item.enableBackgroundKeepAlive) {
+                PwaKeepAliveCoordinator.stopSessionsForPwa(item.id)
+            }
             onComplete?.invoke(true)
         }
     }
@@ -162,6 +172,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deletePwa(pwaId: Long) {
         viewModelScope.launch {
+            PwaKeepAliveCoordinator.stopSessionsForPwa(pwaId)
             repository.delete(pwaId)
         }
     }

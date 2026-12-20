@@ -35,6 +35,7 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
                 $COL_IS_PINNED_SHORTCUT INTEGER NOT NULL DEFAULT 0,
                 $COL_SORT_ORDER INTEGER NOT NULL DEFAULT 0,
                 $COL_LAST_OPENED_AT INTEGER NOT NULL DEFAULT 0,
+                $COL_ENABLE_BACKGROUND_KEEP_ALIVE INTEGER NOT NULL DEFAULT 0,
                 $COL_CREATED_AT INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
@@ -68,6 +69,11 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
         if (oldVersion < 6) {
             try {
                 db.execSQL("ALTER TABLE $TABLE_NAME ADD COLUMN $COL_ENABLE_SPLASH_SCREEN INTEGER NOT NULL DEFAULT 1")
+            } catch (_: Exception) {}
+        }
+        if (oldVersion < 7) {
+            try {
+                db.execSQL("ALTER TABLE $TABLE_NAME ADD COLUMN $COL_ENABLE_BACKGROUND_KEEP_ALIVE INTEGER NOT NULL DEFAULT 0")
             } catch (_: Exception) {}
         }
     }
@@ -213,6 +219,7 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
             put(COL_IS_PINNED_SHORTCUT, if (isPinnedToShortcuts) 1 else 0)
             put(COL_SORT_ORDER, sortOrder)
             put(COL_LAST_OPENED_AT, lastOpenedAt)
+            put(COL_ENABLE_BACKGROUND_KEEP_ALIVE, if (enableBackgroundKeepAlive) 1 else 0)
             put(COL_CREATED_AT, createdAt)
         }
     }
@@ -240,6 +247,7 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
         val isPinnedShortcut = getInt(getColumnIndexOrThrow(COL_IS_PINNED_SHORTCUT)) == 1
         val sortOrder = getIntOrNull(getColumnIndex(COL_SORT_ORDER)) ?: 0
         val lastOpenedAt = getLong(getColumnIndexOrThrow(COL_LAST_OPENED_AT))
+        val enableBackgroundKeepAlive = getIntOrNull(getColumnIndex(COL_ENABLE_BACKGROUND_KEEP_ALIVE))?.let { it == 1 } ?: false
         val createdAt = getLong(getColumnIndexOrThrow(COL_CREATED_AT))
 
         return PwaItem(
@@ -265,7 +273,8 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
             isPinnedToShortcuts = isPinnedShortcut,
             sortOrder = sortOrder,
             lastOpenedAt = lastOpenedAt,
-            createdAt = createdAt
+            createdAt = createdAt,
+            enableBackgroundKeepAlive = enableBackgroundKeepAlive
         )
     }
 
@@ -279,7 +288,7 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
 
     companion object {
         const val DATABASE_NAME = "zero_pwa.db"
-        const val DATABASE_VERSION = 6
+        const val DATABASE_VERSION = 7
 
         const val TABLE_NAME = "pwa_items"
         const val COL_ID = "id"
@@ -304,6 +313,7 @@ class PwaDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_N
         const val COL_IS_PINNED_SHORTCUT = "is_pinned_shortcut"
         const val COL_SORT_ORDER = "sort_order"
         const val COL_LAST_OPENED_AT = "last_opened_at"
+        const val COL_ENABLE_BACKGROUND_KEEP_ALIVE = "enable_background_keep_alive"
         const val COL_CREATED_AT = "created_at"
     }
 }

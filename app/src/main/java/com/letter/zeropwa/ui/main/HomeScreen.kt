@@ -215,7 +215,7 @@ fun HomeScreen(
         AddPwaDialog(
             inspectState = inspectState,
             onInspect = { url -> viewModel.inspectUrl(url) },
-            onConfirmAdd = { candidate, name, customColor, displayMode, uaMode, iconMode, enableFloating, enableSplash, enableImmersive, allowMultiple, openExt, isPinned ->
+            onConfirmAdd = { candidate, name, customColor, displayMode, uaMode, iconMode, enableFloating, enableSplash, enableImmersive, allowMultiple, openExt, isPinned, enableBackgroundKeepAlive ->
                 viewModel.savePwa(
                     candidate = candidate,
                     customName = name,
@@ -228,7 +228,8 @@ fun HomeScreen(
                     enableImmersiveStatusBar = enableImmersive,
                     allowMultipleWindows = allowMultiple,
                     openExternalInBrowser = openExt,
-                    isPinnedToShortcuts = isPinned
+                    isPinnedToShortcuts = isPinned,
+                    enableBackgroundKeepAlive = enableBackgroundKeepAlive
                 )
                 showAddDialog = false
             },

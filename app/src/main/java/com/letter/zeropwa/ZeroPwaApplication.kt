@@ -5,6 +5,8 @@ import coil.Coil
 import coil.ImageLoader
 import coil.decode.SvgDecoder
 import com.letter.zeropwa.data.db.PwaRepository
+import com.letter.zeropwa.keepalive.PwaKeepAliveCoordinator
+import com.letter.zeropwa.keepalive.PwaNotificationHelper
 
 class ZeroPwaApplication : Application() {
     override fun onCreate() {
@@ -23,5 +25,9 @@ class ZeroPwaApplication : Application() {
 
         // 预热 Repository 并同步动态快捷方式
         PwaRepository.getInstance(this)
+
+        // 初始化后台保活协调器与通知渠道
+        PwaNotificationHelper.ensureChannels(this)
+        PwaKeepAliveCoordinator.init(this)
     }
 }

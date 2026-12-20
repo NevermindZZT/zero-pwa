@@ -95,7 +95,8 @@ fun AddPwaDialog(
         enableImmersiveStatusBar: Boolean,
         allowMultipleWindows: Boolean,
         openExternalInBrowser: Boolean,
-        isPinnedToShortcuts: Boolean
+        isPinnedToShortcuts: Boolean,
+        enableBackgroundKeepAlive: Boolean
     ) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -121,6 +122,7 @@ fun AddPwaDialog(
     var enableImmersive by remember { mutableStateOf(true) }
     var allowMultipleWindows by remember { mutableStateOf(false) }
     var openExternal by remember { mutableStateOf(true) }
+    var enableBackgroundKeepAlive by remember { mutableStateOf(false) }
     var pinToShortcuts by remember { mutableStateOf(false) }
     val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
 
@@ -660,6 +662,13 @@ fun AddPwaDialog(
                                     }
                                     Switch(checked = openExternal, onCheckedChange = { openExternal = it })
                                 }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                                BackgroundKeepAliveOption(
+                                    checked = enableBackgroundKeepAlive,
+                                    onCheckedChange = { enableBackgroundKeepAlive = it }
+                                )
                             }
                         }
                     }
@@ -680,7 +689,8 @@ fun AddPwaDialog(
                             enableImmersive,
                             allowMultipleWindows,
                             openExternal,
-                            pinToShortcuts
+                            pinToShortcuts,
+                            enableBackgroundKeepAlive
                         )
                     },
                     modifier = Modifier

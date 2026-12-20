@@ -1,11 +1,13 @@
 package com.letter.zeropwa.ui.container
 
 import android.annotation.SuppressLint
+import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.net.Uri
@@ -87,14 +89,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.ColorUtils
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.letter.zeropwa.R
 import com.letter.zeropwa.data.db.PwaRepository
 import com.letter.zeropwa.data.model.PwaItem
 import com.letter.zeropwa.data.parser.PwaManifestParser
+import com.letter.zeropwa.keepalive.PwaBackgroundScripts
+import com.letter.zeropwa.keepalive.PwaKeepAliveCoordinator
+import com.letter.zeropwa.keepalive.PwaNotificationHelper
+import com.letter.zeropwa.keepalive.PwaNotificationJsBridge
 import com.letter.zeropwa.shortcut.PwaShortcutManager
 import com.letter.zeropwa.ui.theme.ZeroPwaTheme
 import kotlinx.coroutines.delay
@@ -129,12 +139,16 @@ class PwaContainerActivity : AppCompatActivity() {
     private var lastBackPressTime = 0L
     private var pendingDownloadAction: (() -> Unit)? = null
     private val downloadManager by lazy { PwaDownloadManager.getInstance(applicationContext) }
+    private var keepAliveSessionToken: String? = null
+    private var keepAlivePwa: PwaItem? = null
+    private val pendingWebNotificationPermissionRequests = mutableListOf<String>()
 
     private var pendingDownloadRequest by mutableStateOf<PendingDownloadRequest?>(null)
     private val pendingDownloadQueue = ArrayDeque<PendingDownloadRequest>()
 
     companion object {
         private const val REQUEST_CODE_WRITE_STORAGE = 1001
+        private const val REQUEST_CODE_NOTIFICATIONS = 1002
     }
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -225,6 +239,12 @@ class PwaContainerActivity : AppCompatActivity() {
                             mimeType = mimeType,
                             referer = referer
                         )
+                    },
+                    onKeepAliveConfigChanged = { pwa, wv, enabled ->
+                        updateKeepAliveSession(pwa, wv, enabled)
+                    },
+                    onWebNotificationPermissionRequest = { requestId ->
+                        handleWebNotificationPermissionRequest(requestId)
                     },
                     onApplyTheme = { pwa, iconBitmap ->
                         applyTaskDescriptionAndOrientation(pwa, iconBitmap)
@@ -639,11 +659,24 @@ class PwaContainerActivity : AppCompatActivity() {
                 ).show()
             }
         }
+        if (requestCode == REQUEST_CODE_NOTIFICATIONS) {
+            val granted = PwaNotificationHelper.canPostNotifications(this) &&
+                PwaNotificationHelper.isNotificationRuntimePermissionGranted(this)
+            PwaNotificationHelper.recordNotificationPermissionResult(this, granted)
+            val pending = pendingWebNotificationPermissionRequests.toList()
+            pendingWebNotificationPermissionRequests.clear()
+            pending.forEach { deliverWebNotificationPermission(it, granted) }
+        }
     }
 
     override fun onResume() {
         super.onResume()
         webView?.onResume()
+        val token = keepAliveSessionToken
+        val pwa = keepAlivePwa
+        if (pwa?.enableBackgroundKeepAlive == true && token != null && PwaKeepAliveCoordinator.isRegistered(token)) {
+            PwaKeepAliveCoordinator.update(token, pwa)
+        }
         dispatchForegroundReconnectionPulse()
     }
 
@@ -662,40 +695,57 @@ class PwaContainerActivity : AppCompatActivity() {
     private fun dispatchForegroundReconnectionPulse() {
         val wv = webView ?: return
         wv.postDelayed({
-            val pulseJs = """
-                (function() {
-                    try {
-                        // 1. 强制派发网络重连与可见性聚焦事件
-                        window.dispatchEvent(new Event('online'));
-                        document.dispatchEvent(new Event('visibilitychange'));
-                        window.dispatchEvent(new Event('focus'));
-
-                        // 2. 扫描并唤醒断开或假死的 WebSocket 实例
-                        if (window.__zeropwa_active_websockets && Array.isArray(window.__zeropwa_active_websockets)) {
-                            window.__zeropwa_active_websockets.forEach(function(item) {
-                                if (item && item.ws) {
-                                    var ws = item.ws;
-                                    if (ws.readyState === 2 || ws.readyState === 3) {
-                                        try {
-                                            if (typeof ws.onerror === 'function') ws.onerror(new Event('error'));
-                                            if (typeof ws.onclose === 'function') {
-                                                ws.onclose(new CloseEvent('close', { wasClean: false, code: 1006, reason: 'ZeroPwa Wakeup' }));
-                                            }
-                                        } catch(e) {}
-                                    } else if (ws.readyState === 1) {
-                                        try { ws.send(''); } catch(e) {}
-                                    }
-                                }
-                            });
-                        }
-                    } catch(err) {}
-                })();
-            """.trimIndent()
-            wv.evaluateJavascript(pulseJs, null)
+            wv.evaluateJavascript(PwaBackgroundScripts.RECONNECT_PULSE_JS, null)
         }, 200)
     }
 
+    private fun updateKeepAliveSession(pwa: PwaItem, webView: WebView, enabled: Boolean) {
+        keepAlivePwa = pwa
+        if (!enabled) {
+            keepAliveSessionToken?.let { PwaKeepAliveCoordinator.unregister(it) }
+            keepAliveSessionToken = null
+            return
+        }
+        val existing = keepAliveSessionToken
+        if (existing == null || !PwaKeepAliveCoordinator.isRegistered(existing)) {
+            keepAliveSessionToken = PwaKeepAliveCoordinator.register(this, pwa, webView)
+        } else {
+            PwaKeepAliveCoordinator.update(existing, pwa)
+        }
+    }
+
+    private fun handleWebNotificationPermissionRequest(requestId: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                deliverWebNotificationPermission(requestId, false)
+                return
+            }
+            val shouldLaunchDialog = pendingWebNotificationPermissionRequests.isEmpty()
+            pendingWebNotificationPermissionRequests.add(requestId)
+            if (shouldLaunchDialog) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_CODE_NOTIFICATIONS)
+            }
+            return
+        }
+        deliverWebNotificationPermission(requestId, PwaNotificationHelper.canPostNotifications(this))
+    }
+
+    private fun deliverWebNotificationPermission(requestId: String, granted: Boolean) {
+        val wv = webView ?: return
+        val script = "(function(){ if (typeof window.__zeroPwaResolveNotificationPermission === 'function') { " +
+            "window.__zeroPwaResolveNotificationPermission(" + org.json.JSONObject.quote(requestId) + ", " +
+            (if (granted) "true" else "false") + "); } })()"
+        wv.evaluateJavascript(script, null)
+    }
+
     override fun onDestroy() {
+        keepAliveSessionToken?.let { PwaKeepAliveCoordinator.unregister(it) }
+        keepAliveSessionToken = null
+        keepAlivePwa = null
+        pendingWebNotificationPermissionRequests.clear()
         try {
             unregisterReceiver(languageReceiver)
         } catch (_: Exception) {}
@@ -731,6 +781,8 @@ fun PwaContainerScreen(
     onDownloadRequested: (url: String, userAgent: String, contentDisposition: String, mimeType: String) -> Unit,
     onEnqueueHttpDownload: (url: String, fileName: String, mimeType: String, referer: String, userAgent: String) -> Boolean,
     onRequestBlobDownload: (transferId: String, fileName: String, mimeType: String, referer: String) -> Boolean,
+    onKeepAliveConfigChanged: (PwaItem, WebView, Boolean) -> Unit,
+    onWebNotificationPermissionRequest: (String) -> Unit,
     onApplyTheme: (PwaItem, Bitmap?) -> Unit,
     onBackPressed: () -> Unit,
     onClose: () -> Unit
@@ -799,6 +851,17 @@ fun PwaContainerScreen(
                 isSplashTimeout = true
             }
         }
+    }
+
+    // 单个 PWA 的后台保活开关变化时，注册/更新/注销保活会话
+    LaunchedEffect(
+        currentPwa.enableBackgroundKeepAlive,
+        currentPwa.displayName,
+        currentPwa.iconPath,
+        webViewRef
+    ) {
+        val wv = webViewRef ?: return@LaunchedEffect
+        onKeepAliveConfigChanged(currentPwa, wv, currentPwa.enableBackgroundKeepAlive)
     }
 
     // 计算状态栏颜色：用户手动配置的主题色具备最高优先级，其次使用网页动态提取色，最后回退系统色
@@ -936,6 +999,7 @@ fun PwaContainerScreen(
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
+                        val useDocumentStartJs = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                         WebView(ctx).apply {
                             configureViewportInsets()
                             layoutParams = ViewGroup.LayoutParams(
@@ -994,6 +1058,18 @@ fun PwaContainerScreen(
                                 "__zeroPwaDownloadBridge"
                             )
 
+                            // 网页 Notification API 原生桥接：支持网页通知与权限申请
+                            addJavascriptInterface(
+                                PwaNotificationJsBridge(
+                                    context = ctx.applicationContext,
+                                    pwaId = currentPwa.id,
+                                    pwaName = currentPwa.displayName,
+                                    iconPath = currentPwa.iconPath,
+                                    onPermissionRequest = onWebNotificationPermissionRequest
+                                ),
+                                "__zeroPwaNotificationBridge"
+                            )
+
                             // 下载监听器
                             setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                                 onDownloadRequested(url, userAgent, contentDisposition, mimeType)
@@ -1026,34 +1102,8 @@ fun PwaContainerScreen(
                                     isLoading = true
                                     errorMessage = null
 
-                                    // 注入 WebSocket 透明长连接生命周期追踪
-                                    evaluateJavascript(
-                                        """
-                                        (function() {
-                                            if (window.__zeropwa_ws_hooked) return;
-                                            window.__zeropwa_ws_hooked = true;
-                                            window.__zeropwa_active_websockets = [];
-                                            var OrigWS = window.WebSocket;
-                                            if (!OrigWS) return;
-                                            window.WebSocket = function(url, protocols) {
-                                                var ws = protocols !== undefined ? new OrigWS(url, protocols) : new OrigWS(url);
-                                                var ref = { ws: ws, url: url, time: Date.now() };
-                                                window.__zeropwa_active_websockets.push(ref);
-                                                ws.addEventListener('close', function() {
-                                                    var i = window.__zeropwa_active_websockets.indexOf(ref);
-                                                    if (i > -1) window.__zeropwa_active_websockets.splice(i, 1);
-                                                });
-                                                return ws;
-                                            };
-                                            window.WebSocket.prototype = OrigWS.prototype;
-                                            window.WebSocket.CONNECTING = OrigWS.CONNECTING;
-                                            window.WebSocket.OPEN = OrigWS.OPEN;
-                                            window.WebSocket.CLOSING = OrigWS.CLOSING;
-                                            window.WebSocket.CLOSED = OrigWS.CLOSED;
-                                        })();
-                                        """.trimIndent(),
-                                        null
-                                    )
+                                    // 页面开始加载时注入；document-start 已注入时脚本内部幂等跳过，旧 WebView 由此兜底
+                                    evaluateJavascript(PwaBackgroundScripts.PAGE_BOOTSTRAP_JS, null)
 
                                     // 注入下载拦截脚本，接管 blob:/data: 与带 download 属性的下载链接
                                     evaluateJavascript(PwaDownloadScript.INTERCEPTOR_JS, null)
@@ -1062,34 +1112,8 @@ fun PwaContainerScreen(
                                     currentUrl = url
                                     isLoading = false
 
-                                    // 确保 WebSocket 透明长连接追踪在单页应用就绪
-                                    evaluateJavascript(
-                                        """
-                                        (function() {
-                                            if (window.__zeropwa_ws_hooked) return;
-                                            window.__zeropwa_ws_hooked = true;
-                                            window.__zeropwa_active_websockets = [];
-                                            var OrigWS = window.WebSocket;
-                                            if (!OrigWS) return;
-                                            window.WebSocket = function(url, protocols) {
-                                                var ws = protocols !== undefined ? new OrigWS(url, protocols) : new OrigWS(url);
-                                                var ref = { ws: ws, url: url, time: Date.now() };
-                                                window.__zeropwa_active_websockets.push(ref);
-                                                ws.addEventListener('close', function() {
-                                                    var i = window.__zeropwa_active_websockets.indexOf(ref);
-                                                    if (i > -1) window.__zeropwa_active_websockets.splice(i, 1);
-                                                });
-                                                return ws;
-                                            };
-                                            window.WebSocket.prototype = OrigWS.prototype;
-                                            window.WebSocket.CONNECTING = OrigWS.CONNECTING;
-                                            window.WebSocket.OPEN = OrigWS.OPEN;
-                                            window.WebSocket.CLOSING = OrigWS.CLOSING;
-                                            window.WebSocket.CLOSED = OrigWS.CLOSED;
-                                        })();
-                                        """.trimIndent(),
-                                        null
-                                    )
+                                    // 页面完成时再次幂等注入，覆盖脚本被页面重写或注入时机过早的情况
+                                    evaluateJavascript(PwaBackgroundScripts.PAGE_BOOTSTRAP_JS, null)
                                     // 确保下载拦截脚本在页面完全就绪后依然生效（部分页面首帧注入时机较早会被覆盖）
                                     evaluateJavascript(PwaDownloadScript.INTERCEPTOR_JS, null)
 
@@ -1241,8 +1265,21 @@ fun PwaContainerScreen(
                                 }
                             )
 
+                            if (useDocumentStartJs) {
+                                try {
+                                    WebViewCompat.addDocumentStartJavaScript(
+                                        this,
+                                        PwaBackgroundScripts.PAGE_BOOTSTRAP_JS,
+                                        setOf("*")
+                                    )
+                                } catch (_: Exception) {}
+                            }
                             onSetupWebView(this)
                             webViewRef = this
+                            // 页面创建时应用仍在前台，先注册会话，避免用户立即切后台时受 Android 12+ 后台启动前台服务限制
+                            if (currentPwa.enableBackgroundKeepAlive) {
+                                onKeepAliveConfigChanged(currentPwa, this, true)
+                            }
                             loadUrl(currentPwa.effectiveStartUrl)
                         }
                     },

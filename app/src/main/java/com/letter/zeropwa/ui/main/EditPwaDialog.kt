@@ -96,6 +96,7 @@ fun EditPwaDialog(
     var enableImmersive by remember { mutableStateOf(pwa.enableImmersiveStatusBar) }
     var allowMultipleWindows by remember { mutableStateOf(pwa.allowMultipleWindows) }
     var openExternal by remember { mutableStateOf(pwa.openExternalLinksInBrowser) }
+    var enableBackgroundKeepAlive by remember { mutableStateOf(pwa.enableBackgroundKeepAlive) }
     var isPinned by remember { mutableStateOf(pwa.isPinnedToShortcuts) }
     val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
 
@@ -590,19 +591,26 @@ fun EditPwaDialog(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.dialog_opt_open_external), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.dialog_opt_open_external_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.dialog_opt_open_external), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.dialog_opt_open_external_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Switch(checked = openExternal, onCheckedChange = { openExternal = it })
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                                BackgroundKeepAliveOption(
+                                    checked = enableBackgroundKeepAlive,
+                                    onCheckedChange = { enableBackgroundKeepAlive = it }
+                                )
+                            }
                         }
-                        Switch(checked = openExternal, onCheckedChange = { openExternal = it })
-                    }
-                }
-            }
 
             // 保存按钮
             Button(
@@ -619,7 +627,8 @@ fun EditPwaDialog(
                         enableImmersiveStatusBar = enableImmersive,
                         allowMultipleWindows = allowMultipleWindows,
                         openExternalLinksInBrowser = openExternal,
-                        isPinnedToShortcuts = isPinned
+                        isPinnedToShortcuts = isPinned,
+                        enableBackgroundKeepAlive = enableBackgroundKeepAlive
                     )
                     val newIcon = if (!currentIconUrl.isNullOrBlank() && currentIconUrl != pwa.iconUrl) {
                         currentIconUrl

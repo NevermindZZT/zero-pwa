@@ -77,6 +77,21 @@
     <string name="dialog_opt_long_press_desc">Show in the dynamic menu when long-pressing the app icon</string>
     <string name="dialog_opt_open_external">Open External Links in Browser</string>
     <string name="dialog_opt_open_external_desc">Out-of-scope links handled by system default browser</string>
+    <string name="dialog_opt_background_keepalive">Keep Connection in Background</string>
+    <string name="dialog_opt_background_keepalive_desc">Keep the page and its WebSocket running after going to background. Shows an ongoing notification and uses more battery; only works while this PWA is open in Recents.</string>
+    <string name="keepalive_notification_permission_missing">Notification permission is not granted; the ongoing notification will be hidden.</string>
+    <string name="keepalive_notification_grant">Allow</string>
+    <string name="keepalive_notification_open_settings">Settings</string>
+    <string name="keepalive_battery_warning">Battery optimization is not disabled; the connection may drop in Doze or with the screen off.</string>
+    <string name="keepalive_battery_open_settings">Settings</string>
+    <string name="keepalive_notification_channel_name">Background Connection</string>
+    <string name="keepalive_notification_channel_desc">Ongoing notification while PWAs stay connected in the background</string>
+    <string name="keepalive_notification_title">Keeping connections alive</string>
+    <string name="keepalive_notification_single">%1$s is staying connected in the background</string>
+    <string name="keepalive_notification_multiple">%1$s and others (%2$d apps) are staying connected</string>
+    <string name="keepalive_notification_stop">Stop</string>
+    <string name="web_notification_channel_name">PWA Web Notifications</string>
+    <string name="web_notification_channel_desc">Notifications sent by websites running as PWAs</string>
     <string name="dialog_confirm_add">Add as PWA</string>
     <string name="dialog_confirm_save">Save Changes</string>
 

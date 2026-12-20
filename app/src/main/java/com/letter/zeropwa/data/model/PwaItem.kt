@@ -26,7 +26,9 @@ data class PwaItem(
     val isPinnedToShortcuts: Boolean = false,
     val sortOrder: Int = 0,
     val lastOpenedAt: Long = 0L,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    // 是否允许该 PWA 在退到后台后继续运行并保持 WebSocket 连接
+    val enableBackgroundKeepAlive: Boolean = false
 ) {
     val displayName: String
         get() = name.ifBlank { shortName ?: url }

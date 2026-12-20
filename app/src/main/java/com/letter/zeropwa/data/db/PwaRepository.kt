@@ -114,6 +114,21 @@ class PwaRepository private constructor(private val context: Context) {
     }
 
     /**
+     * 关闭一批 PWA 的后台保活开关（用于通知栏停止保活入口）。
+     */
+    fun disableBackgroundKeepAlive(pwaIds: Collection<Long>) {
+        if (pwaIds.isEmpty()) return
+        // 同步写入，确保从通知栏停止保活后，即使进程马上被回收，开关状态也已持久化
+        pwaIds.distinct().forEach { id ->
+            val item = dbHelper.getById(id) ?: return@forEach
+            if (item.enableBackgroundKeepAlive) {
+                dbHelper.update(item.copy(enableBackgroundKeepAlive = false))
+            }
+        }
+        refreshList()
+    }
+
+    /**
      * 手动将指定 PWA 上移一位
      */
     suspend fun moveUp(id: Long) = withContext(Dispatchers.IO) {

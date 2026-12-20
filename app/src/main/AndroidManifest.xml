@@ -5,6 +5,9 @@
     <!-- 基础网络与文件操作权限 -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -46,6 +49,19 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.ZeroPwa" />
+
+        <!-- 后台保活前台服务：仅作为运行中 PWA 会话的进程锚点，不创建额外 WebView -->
+        <service
+            android:name=".keepalive.PwaKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled keep-alive for a running PWA web socket connection" />
+        </service>
+        <receiver
+            android:name=".keepalive.PwaKeepAliveStopReceiver"
+            android:exported="false" />
 
         <!-- 独立任务窗口 PWA 容器 (Document-centric Tasks) -->
         <activity

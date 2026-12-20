@@ -135,6 +135,7 @@ dependencies {
 
     implementation(libs.okhttp)
     implementation(libs.jsoup)
+    implementation(libs.androidx.webkit)
 
     testImplementation("junit:junit:4.13.2")
 
