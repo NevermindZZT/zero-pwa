@@ -8,7 +8,9 @@ package com.letter.zeropwa.ui.container
  * DownloadManager，并且原生的非 http(s) 协议拦截还会把这类链接直接吞掉。
  * 脚本在捕获阶段接管带 download 属性的链接：
  *  - blob:/data: 读取为 Base64 分片后经 __zeroPwaDownloadBridge 交给原生保存；
- *  - http(s) 链接直接交给原生 DownloadManager，并携带 Cookie / Referer / UA。
+ *  - http(s) 链接直接交给原生 DownloadManager，并携带 Cookie / Referer / UA；
+ *  - 记录 URL.createObjectURL 生成的 Blob/File 名称与 MIME，补齐页面未显式提供
+ *    download 名称时的文件名信息；脚本支持注入到 iframe 中。
  */
 object PwaDownloadScript {
 
@@ -16,6 +18,30 @@ object PwaDownloadScript {
 (function() {
     if (window.__zeroPwaDownloadInterceptorInstalled) return;
     window.__zeroPwaDownloadInterceptorInstalled = true;
+
+    var blobMetadata = Object.create(null);
+    try {
+        if (window.URL && typeof window.URL.createObjectURL === 'function') {
+            var originalCreateObjectURL = window.URL.createObjectURL;
+            window.URL.createObjectURL = function(obj) {
+                var url = originalCreateObjectURL.apply(window.URL, arguments);
+                try {
+                    blobMetadata[url] = {
+                        name: (obj && typeof obj.name === 'string') ? obj.name : '',
+                        type: (obj && typeof obj.type === 'string') ? obj.type : ''
+                    };
+                } catch (e) {}
+                return url;
+            };
+        }
+        if (window.URL && typeof window.URL.revokeObjectURL === 'function') {
+            var originalRevokeObjectURL = window.URL.revokeObjectURL;
+            window.URL.revokeObjectURL = function(url) {
+                try { if (url) delete blobMetadata[url]; } catch (e) {}
+                return originalRevokeObjectURL.apply(window.URL, arguments);
+            };
+        }
+    } catch (e) {}
 
     function bridge() {
         try {
@@ -30,7 +56,14 @@ object PwaDownloadScript {
         var n = (name || '').replace(/^.*[\\/]/, '').trim();
         n = n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^[. ]+|[. ]+$/g, '');
         if (!n) n = fallback || ('download-' + Date.now());
-        if (n.length > 180) n = n.substring(0, 180);
+        if (n.length > 180) {
+            var dot = n.lastIndexOf('.');
+            if (dot > 0 && n.length - dot <= 17) {
+                n = n.substring(0, 180 - (n.length - dot)) + n.substring(dot);
+            } else {
+                n = n.substring(0, 180);
+            }
+        }
         return n;
     }
 
@@ -41,6 +74,17 @@ object PwaDownloadScript {
         mime = mime.trim().toLowerCase();
         if (!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(mime)) return 'application/octet-stream';
         return mime;
+    }
+
+    function dataUrlMime(url) {
+        try {
+            if (!url || url.indexOf('data:') !== 0) return '';
+            var comma = url.indexOf(',');
+            var meta = url.substring(5, comma >= 0 ? comma : url.length);
+            return meta.split(';')[0] || '';
+        } catch (e) {
+            return '';
+        }
     }
 
     function transferBase64(base64, fileName, mimeType, sourceUrl) {
@@ -251,8 +295,22 @@ object PwaDownloadScript {
 
     document.addEventListener('click', function(event) {
         try {
-            var target = event.target;
-            var anchor = (target && target.closest) ? target.closest('a[href]') : null;
+            var anchor = null;
+            var path = null;
+            try { path = event.composedPath ? event.composedPath() : null; } catch (e) {}
+            if (path) {
+                for (var i = 0; i < path.length; i++) {
+                    var node = path[i];
+                    if (node && node.tagName && String(node.tagName).toUpperCase() === 'A' && typeof node.getAttribute === 'function') {
+                        anchor = node;
+                        break;
+                    }
+                }
+            }
+            if (!anchor) {
+                var target = event.target;
+                anchor = (target && target.closest) ? target.closest('a[href]') : null;
+            }
             if (!anchor) return;
             if (!anchor.hasAttribute('download')) return;
             var href = anchor.getAttribute('href') || '';
@@ -263,17 +321,21 @@ object PwaDownloadScript {
 
             var isBlob = absUrl.indexOf('blob:') === 0;
             var isData = absUrl.indexOf('data:') === 0;
+            var explicitName = anchor.getAttribute('download') || '';
+            var meta = blobMetadata[absUrl] || null;
+            var suggestedName = explicitName || (meta && meta.name) || '';
+            var mimeType = anchor.getAttribute('type') || (meta && meta.type) || (isData ? dataUrlMime(absUrl) : '') || '';
             if (isBlob || isData) {
                 event.preventDefault();
                 event.stopPropagation();
                 var requested = requestConfirmedTransfer(
                     absUrl,
-                    anchor.getAttribute('download') || '',
-                    anchor.getAttribute('type') || ''
+                    suggestedName,
+                    mimeType
                 );
                 if (!requested) {
                     // 桥接不可用时降级为直接保存，避免点击完全无响应
-                    handleDownloadUrl(absUrl, anchor.getAttribute('download') || '', anchor.getAttribute('type') || '');
+                    handleDownloadUrl(absUrl, suggestedName, mimeType);
                 }
                 return;
             }
@@ -283,8 +345,8 @@ object PwaDownloadScript {
                 if (b && typeof b.enqueueUrl === 'function') {
                     var ok = b.enqueueUrl(
                         absUrl,
-                        anchor.getAttribute('download') || '',
-                        anchor.getAttribute('type') || '',
+                        suggestedName,
+                        mimeType,
                         location.href,
                         navigator.userAgent || ''
                     );

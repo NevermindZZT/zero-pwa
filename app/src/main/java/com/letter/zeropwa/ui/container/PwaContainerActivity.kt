@@ -19,7 +19,6 @@ import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -110,8 +109,13 @@ import com.letter.zeropwa.keepalive.PwaNotificationHelper
 import com.letter.zeropwa.keepalive.PwaNotificationJsBridge
 import com.letter.zeropwa.shortcut.PwaShortcutManager
 import com.letter.zeropwa.ui.theme.ZeroPwaTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 private data class PendingDownloadRequest(
     val fileName: String,
@@ -131,6 +135,13 @@ private data class PendingWebMediaPermissionRequest(
 private data class PendingWebLocationPermissionRequest(
     val origin: String,
     val callback: GeolocationPermissions.Callback
+)
+
+private data class RemoteDownloadMetadata(
+    val finalUrl: String?,
+    val contentDisposition: String?,
+    val contentType: String?,
+    val statusCode: Int
 )
 
 class PwaContainerActivity : AppCompatActivity() {
@@ -153,6 +164,15 @@ class PwaContainerActivity : AppCompatActivity() {
     private var lastBackPressTime = 0L
     private var pendingDownloadAction: (() -> Unit)? = null
     private val downloadManager by lazy { PwaDownloadManager.getInstance(applicationContext) }
+    private val downloadProbeClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.SECONDS)
+            .callTimeout(6, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
     private var keepAliveSessionToken: String? = null
     private var keepAlivePwa: PwaItem? = null
     private val pendingWebNotificationPermissionRequests = mutableListOf<String>()
@@ -448,19 +468,14 @@ class PwaContainerActivity : AppCompatActivity() {
         val trimmedUrl = url.trim()
         // blob:/data: 无法交给系统 DownloadManager，确认后交由页面脚本读取并分片回传保存
         if (PwaDownloadUtils.isBlobUrl(trimmedUrl) || PwaDownloadUtils.isDataUrl(trimmedUrl)) {
-            val guessed = try {
-                URLUtil.guessFileName(trimmedUrl, contentDisposition, mimeType)
-            } catch (_: Exception) {
-                "download"
-            }
-            val fileName = when {
-                !contentDisposition.isNullOrBlank() -> guessed
-                guessed.isBlank() || guessed == "downloadfile.bin" -> "download"
-                else -> guessed
-            }
+            val fileName = PwaDownloadUtils.resolveFileName(
+                url = trimmedUrl,
+                contentDisposition = contentDisposition,
+                mimeType = mimeType
+            )
             enqueueDownloadConfirmation(
                 PendingDownloadRequest(
-                    fileName = PwaDownloadUtils.sanitizeFileName(fileName),
+                    fileName = fileName,
                     mimeType = mimeType,
                     sourceHost = PwaDownloadUtils.extractHost(webView?.url),
                     isBlobOrData = true,
@@ -499,35 +514,171 @@ class PwaContainerActivity : AppCompatActivity() {
     ): Boolean {
         val trimmedUrl = url.trim()
         if (!PwaDownloadUtils.isHttpUrl(trimmedUrl)) return false
-        val guessed = try {
-            URLUtil.guessFileName(trimmedUrl, contentDisposition, mimeType)
-        } catch (_: Exception) {
-            "download"
+        // JS 桥接线程与 DownloadListener 都可能触发此入口，统一切回主线程处理界面与生命周期。
+        runOnUiThread {
+            val initialName = PwaDownloadUtils.resolveFileName(
+                url = trimmedUrl,
+                contentDisposition = contentDisposition,
+                mimeType = mimeType,
+                suggestedFileName = suggestedFileName
+            )
+            if (!PwaDownloadUtils.needsRemoteFileNameLookup(
+                    url = trimmedUrl,
+                    contentDisposition = contentDisposition,
+                    mimeType = mimeType,
+                    suggestedFileName = suggestedFileName
+                )
+            ) {
+                enqueueResolvedHttpDownloadWithConfirmation(
+                    url = trimmedUrl,
+                    userAgent = userAgent,
+                    contentDisposition = contentDisposition,
+                    mimeType = mimeType,
+                    resolvedFileName = initialName,
+                    referer = referer
+                )
+                return@runOnUiThread
+            }
+
+            Toast.makeText(this, R.string.download_resolving_file_info, Toast.LENGTH_SHORT).show()
+            val cookie = try {
+                CookieManager.getInstance().getCookie(trimmedUrl)
+            } catch (_: Exception) {
+                null
+            }
+            lifecycleScope.launch {
+                val metadata = withContext(Dispatchers.IO) {
+                    probeDownloadMetadata(
+                        url = trimmedUrl,
+                        userAgent = userAgent,
+                        referer = referer,
+                        cookie = cookie
+                    )
+                }
+                if (isFinishing || isDestroyed) return@launch
+                // 仅接受成功响应的响应头，避免把登录页/错误页的 HTML 类型当成真实文件类型。
+                val usableMetadata = metadata?.takeIf { it.statusCode in 200..299 }
+                val resolvedUrl = usableMetadata?.finalUrl ?: trimmedUrl
+                val resolvedDisposition = usableMetadata?.contentDisposition ?: contentDisposition
+                val resolvedMime = usableMetadata?.contentType ?: mimeType
+                val resolvedName = PwaDownloadUtils.resolveFileName(
+                    url = resolvedUrl,
+                    contentDisposition = resolvedDisposition,
+                    mimeType = resolvedMime,
+                    suggestedFileName = suggestedFileName
+                )
+                enqueueResolvedHttpDownloadWithConfirmation(
+                    url = trimmedUrl,
+                    userAgent = userAgent,
+                    contentDisposition = resolvedDisposition,
+                    mimeType = resolvedMime,
+                    resolvedFileName = resolvedName,
+                    referer = referer
+                )
+            }
         }
-        val rawName = if (!suggestedFileName.isNullOrBlank()) suggestedFileName else guessed
-        val displayName = PwaDownloadUtils.sanitizeFileName(rawName.takeIf { it.isNotBlank() })
+        return true
+    }
+
+    private fun enqueueResolvedHttpDownloadWithConfirmation(
+        url: String,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?,
+        resolvedFileName: String,
+        referer: String?
+    ) {
         val sourceHost = PwaDownloadUtils.extractHost(referer).ifBlank {
-            PwaDownloadUtils.extractHost(trimmedUrl)
+            PwaDownloadUtils.extractHost(url)
         }
         enqueueDownloadConfirmation(
             PendingDownloadRequest(
-                fileName = displayName,
+                fileName = resolvedFileName,
                 mimeType = mimeType.orEmpty(),
                 sourceHost = sourceHost,
                 isBlobOrData = false,
                 onConfirm = {
                     enqueueHttpDownloadWithPermission(
-                        url = trimmedUrl,
+                        url = url,
                         userAgent = userAgent,
                         contentDisposition = contentDisposition,
                         mimeType = mimeType,
-                        suggestedFileName = suggestedFileName,
+                        suggestedFileName = resolvedFileName,
                         referer = referer
                     )
                 }
             )
         )
-        return true
+    }
+
+    /**
+     * 仅当名称来源不可靠时探测响应头。优先使用 HEAD；服务器不支持 HEAD 时改用
+     * Range: bytes=0-0 获取响应头并立即关闭，避免真正拉取完整文件。
+     */
+    private fun probeDownloadMetadata(
+        url: String,
+        userAgent: String?,
+        referer: String?,
+        cookie: String?
+    ): RemoteDownloadMetadata? {
+        val head = executeProbeRequest(
+            url = url,
+            head = true,
+            range = null,
+            userAgent = userAgent,
+            referer = referer,
+            cookie = cookie
+        )
+        if (head != null && !head.contentDisposition.isNullOrBlank()) return head
+        val shouldTryRangeGet = head == null || head.statusCode == 405 || head.statusCode == 403 || head.statusCode == 501
+        if (!shouldTryRangeGet) return head
+        val rangeResult = executeProbeRequest(
+            url = url,
+            head = false,
+            range = "bytes=0-0",
+            userAgent = userAgent,
+            referer = referer,
+            cookie = cookie
+        )
+        return if (rangeResult != null &&
+            (!rangeResult.contentDisposition.isNullOrBlank() || !rangeResult.contentType.isNullOrBlank())
+        ) {
+            rangeResult
+        } else {
+            rangeResult ?: head
+        }
+    }
+
+    private fun executeProbeRequest(
+        url: String,
+        head: Boolean,
+        range: String?,
+        userAgent: String?,
+        referer: String?,
+        cookie: String?
+    ): RemoteDownloadMetadata? {
+        return try {
+            val builder = Request.Builder().url(url)
+            if (head) {
+                builder.head()
+            } else {
+                builder.get()
+                if (!range.isNullOrBlank()) builder.header("Range", range)
+            }
+            if (!userAgent.isNullOrBlank()) builder.header("User-Agent", userAgent)
+            if (!referer.isNullOrBlank()) builder.header("Referer", referer)
+            if (!cookie.isNullOrBlank()) builder.header("Cookie", cookie)
+            downloadProbeClient.newCall(builder.build()).execute().use { response ->
+                RemoteDownloadMetadata(
+                    finalUrl = response.request.url.toString(),
+                    contentDisposition = response.header("Content-Disposition"),
+                    contentType = response.header("Content-Type"),
+                    statusCode = response.code
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /**
@@ -541,7 +692,12 @@ class PwaContainerActivity : AppCompatActivity() {
         referer: String
     ): Boolean {
         if (transferId.isBlank()) return false
-        val displayName = PwaDownloadUtils.sanitizeFileName(fileName.takeIf { it.isNotBlank() })
+        val displayName = PwaDownloadUtils.resolveFileName(
+            url = null,
+            contentDisposition = null,
+            mimeType = mimeType,
+            suggestedFileName = fileName.takeIf { it.isNotBlank() }
+        )
         val idArg = org.json.JSONObject.quote(transferId)
         enqueueDownloadConfirmation(
             PendingDownloadRequest(
@@ -1486,7 +1642,7 @@ fun PwaContainerScreen(
                                 try {
                                     WebViewCompat.addDocumentStartJavaScript(
                                         this,
-                                        PwaBackgroundScripts.PAGE_BOOTSTRAP_JS,
+                                        PwaBackgroundScripts.PAGE_BOOTSTRAP_JS + "\n" + PwaDownloadScript.INTERCEPTOR_JS,
                                         setOf("*")
                                     )
                                 } catch (_: Exception) {}

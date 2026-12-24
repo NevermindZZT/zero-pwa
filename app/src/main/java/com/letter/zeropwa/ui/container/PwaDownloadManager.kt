@@ -12,8 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.webkit.CookieManager
-import android.webkit.MimeTypeMap
-import android.webkit.URLUtil
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.letter.zeropwa.R
@@ -87,11 +85,12 @@ class PwaDownloadManager private constructor(context: Context) {
         if (!PwaDownloadUtils.isHttpUrl(trimmedUrl)) return false
         mainHandler.post {
             try {
-                val rawName = when {
-                    !suggestedFileName.isNullOrBlank() -> suggestedFileName
-                    else -> URLUtil.guessFileName(trimmedUrl, contentDisposition, mimeType)
-                }
-                val fileName = ensureExtension(PwaDownloadUtils.sanitizeFileName(rawName), mimeType)
+                val fileName = PwaDownloadUtils.resolveFileName(
+                    url = trimmedUrl,
+                    contentDisposition = contentDisposition,
+                    mimeType = mimeType,
+                    suggestedFileName = suggestedFileName
+                )
 
                 val request = DownloadManager.Request(Uri.parse(trimmedUrl)).apply {
                     val normalizedMime = mimeType?.trim().orEmpty()
@@ -135,12 +134,17 @@ class PwaDownloadManager private constructor(context: Context) {
 
     fun beginBlobDownload(fileName: String?, mimeType: String?, sourceUrl: String?): String {
         return try {
-            val safeName = PwaDownloadUtils.sanitizeFileName(fileName?.takeIf { it.isNotBlank() })
             val mime = PwaDownloadUtils.normalizeMimeType(mimeType)
+            val safeName = PwaDownloadUtils.resolveFileName(
+                url = null,
+                contentDisposition = null,
+                mimeType = mime,
+                suggestedFileName = fileName
+            )
             val token = UUID.randomUUID().toString()
             val file = File(tempDir(), "$token.tmp")
             val output = FileOutputStream(file)
-            sessions[token] = BlobSession(token, file, ensureExtension(safeName, mime), mime, sourceUrl).apply {
+            sessions[token] = BlobSession(token, file, safeName, mime, sourceUrl).apply {
                 this.output = output
             }
             cleanupExpiredTempFiles()
@@ -274,16 +278,6 @@ class PwaDownloadManager private constructor(context: Context) {
     }
 
     // endregion
-
-    private fun ensureExtension(fileName: String, mimeType: String?): String {
-        if (fileName.contains('.')) return fileName
-        val ext = try {
-            MimeTypeMap.getSingleton().getExtensionFromMimeType(PwaDownloadUtils.normalizeMimeType(mimeType))
-        } catch (_: Exception) {
-            null
-        }
-        return if (!ext.isNullOrBlank()) "$fileName.$ext" else fileName
-    }
 
     private fun uniqueFile(dir: File, fileName: String): File {
         var candidate = File(dir, fileName)
