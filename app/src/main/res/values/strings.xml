@@ -171,6 +171,10 @@
     <string name="container_download_saved">Saved to Downloads: %1$s</string>
     <string name="container_download_saved_app">Saved to app folder: %1$s</string>
     <string name="container_download_permission_denied">Storage permission is required to save the file</string>
+    <string name="container_web_permission_mic_denied">Microphone permission was not granted. Enable it in system settings to use voice features.</string>
+    <string name="container_web_permission_camera_denied">Camera permission was not granted. Enable it in system settings to use camera features.</string>
+    <string name="container_web_permission_mic_camera_denied">Microphone and camera permissions were not granted. Enable them in system settings to use voice and video features.</string>
+    <string name="container_web_permission_location_denied">Location permission was not granted. Enable it in system settings to use location features.</string>
     <string name="download_confirm_title">Confirm Download</string>
     <string name="download_confirm_message">Download file "%1$s"?</string>
     <string name="download_confirm_source">Source: %1$s</string>

@@ -16,7 +16,9 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -88,6 +90,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -119,6 +122,17 @@ private data class PendingDownloadRequest(
     val onCancel: (() -> Unit)? = null
 )
 
+private data class PendingWebMediaPermissionRequest(
+    val request: PermissionRequest,
+    val resources: Array<String>,
+    val requiredPermissions: List<String>
+)
+
+private data class PendingWebLocationPermissionRequest(
+    val origin: String,
+    val callback: GeolocationPermissions.Callback
+)
+
 class PwaContainerActivity : AppCompatActivity() {
 
     override fun attachBaseContext(newBase: Context) {
@@ -142,6 +156,10 @@ class PwaContainerActivity : AppCompatActivity() {
     private var keepAliveSessionToken: String? = null
     private var keepAlivePwa: PwaItem? = null
     private val pendingWebNotificationPermissionRequests = mutableListOf<String>()
+    private val pendingWebMediaPermissionRequests = ArrayDeque<PendingWebMediaPermissionRequest>()
+    private var activeWebMediaPermissionRequest: PendingWebMediaPermissionRequest? = null
+    private val pendingWebLocationPermissionRequests = ArrayDeque<PendingWebLocationPermissionRequest>()
+    private var activeWebLocationPermissionRequest: PendingWebLocationPermissionRequest? = null
 
     private var pendingDownloadRequest by mutableStateOf<PendingDownloadRequest?>(null)
     private val pendingDownloadQueue = ArrayDeque<PendingDownloadRequest>()
@@ -149,6 +167,8 @@ class PwaContainerActivity : AppCompatActivity() {
     companion object {
         private const val REQUEST_CODE_WRITE_STORAGE = 1001
         private const val REQUEST_CODE_NOTIFICATIONS = 1002
+        private const val REQUEST_CODE_WEB_MEDIA = 1003
+        private const val REQUEST_CODE_WEB_LOCATION = 1004
     }
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -245,6 +265,12 @@ class PwaContainerActivity : AppCompatActivity() {
                     },
                     onWebNotificationPermissionRequest = { requestId ->
                         handleWebNotificationPermissionRequest(requestId)
+                    },
+                    onWebPermissionRequest = { request ->
+                        handleWebPermissionRequest(request)
+                    },
+                    onGeolocationPermissionRequest = { origin, callback ->
+                        handleGeolocationPermissionRequest(origin, callback)
                     },
                     onApplyTheme = { pwa, iconBitmap ->
                         applyTaskDescriptionAndOrientation(pwa, iconBitmap)
@@ -667,6 +693,36 @@ class PwaContainerActivity : AppCompatActivity() {
             pendingWebNotificationPermissionRequests.clear()
             pending.forEach { deliverWebNotificationPermission(it, granted) }
         }
+        if (requestCode == REQUEST_CODE_WEB_MEDIA) {
+            val active = activeWebMediaPermissionRequest
+            activeWebMediaPermissionRequest = null
+            if (active != null) {
+                val denied = active.requiredPermissions.filterNot(::isPermissionGranted)
+                if (denied.isEmpty()) {
+                    grantWebPermissionRequest(active.request, active.resources)
+                } else {
+                    denyWebPermissionRequest(active.request)
+                    showWebMediaPermissionDeniedToast(denied)
+                }
+            }
+            processNextWebMediaPermissionRequest()
+        }
+        if (requestCode == REQUEST_CODE_WEB_LOCATION) {
+            val active = activeWebLocationPermissionRequest
+            activeWebLocationPermissionRequest = null
+            if (active != null) {
+                val granted = isLocationPermissionGranted()
+                invokeGeolocationPermission(active.origin, active.callback, granted)
+                if (!granted) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.container_web_permission_location_denied),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            processNextWebLocationPermissionRequest()
+        }
     }
 
     override fun onResume() {
@@ -733,6 +789,151 @@ class PwaContainerActivity : AppCompatActivity() {
         deliverWebNotificationPermission(requestId, PwaNotificationHelper.canPostNotifications(this))
     }
 
+    private fun isPermissionGranted(permission: String): Boolean {
+        return ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isLocationPermissionGranted(): Boolean {
+        return WebPermissionPolicy.isLocationPermissionGranted(
+            isPermissionGranted(Manifest.permission.ACCESS_FINE_LOCATION),
+            isPermissionGranted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        )
+    }
+
+    /**
+     * 网页通过 getUserMedia 请求麦克风/摄像头时，先确保宿主 App 已获得对应 Android 运行时权限，
+     * 再把授权结果交还给 WebView。缺少原生权限时仅调用 request.grant() 无法真正打开采集设备。
+     */
+    private fun handleWebPermissionRequest(request: PermissionRequest) {
+        val resources = request.resources?.copyOf() ?: emptyArray()
+        if (resources.isEmpty()) {
+            denyWebPermissionRequest(request)
+            return
+        }
+        val missing = WebPermissionPolicy.requiredCapturePermissions(resources.toList())
+            .filterNot(::isPermissionGranted)
+        if (missing.isEmpty()) {
+            grantWebPermissionRequest(request, resources)
+            return
+        }
+        pendingWebMediaPermissionRequests.addLast(
+            PendingWebMediaPermissionRequest(request, resources, missing)
+        )
+        processNextWebMediaPermissionRequest()
+    }
+
+    private fun processNextWebMediaPermissionRequest() {
+        if (activeWebMediaPermissionRequest != null) return
+        while (true) {
+            val next = pendingWebMediaPermissionRequests.removeFirstOrNull() ?: return
+            val missing = WebPermissionPolicy.requiredCapturePermissions(next.resources.toList())
+                .filterNot(::isPermissionGranted)
+            if (missing.isEmpty()) {
+                grantWebPermissionRequest(next.request, next.resources)
+                continue
+            }
+            if (isFinishing || isDestroyed) {
+                denyWebPermissionRequest(next.request)
+                continue
+            }
+            activeWebMediaPermissionRequest = next
+            try {
+                ActivityCompat.requestPermissions(this, missing.toTypedArray(), REQUEST_CODE_WEB_MEDIA)
+            } catch (_: Exception) {
+                activeWebMediaPermissionRequest = null
+                denyWebPermissionRequest(next.request)
+                continue
+            }
+            return
+        }
+    }
+
+    private fun grantWebPermissionRequest(request: PermissionRequest, resources: Array<String>) {
+        if (isFinishing || isDestroyed) {
+            denyWebPermissionRequest(request)
+            return
+        }
+        try {
+            request.grant(resources)
+        } catch (_: Exception) {
+            denyWebPermissionRequest(request)
+        }
+    }
+
+    private fun denyWebPermissionRequest(request: PermissionRequest) {
+        try {
+            request.deny()
+        } catch (_: Exception) {}
+    }
+
+    private fun showWebMediaPermissionDeniedToast(deniedPermissions: List<String>) {
+        val microphoneDenied = deniedPermissions.contains(Manifest.permission.RECORD_AUDIO)
+        val cameraDenied = deniedPermissions.contains(Manifest.permission.CAMERA)
+        val messageRes = when {
+            microphoneDenied && cameraDenied -> R.string.container_web_permission_mic_camera_denied
+            microphoneDenied -> R.string.container_web_permission_mic_denied
+            cameraDenied -> R.string.container_web_permission_camera_denied
+            else -> return
+        }
+        Toast.makeText(this, getString(messageRes), Toast.LENGTH_LONG).show()
+    }
+
+    /**
+     * 定位回调同样需要 Android 运行时权限；Android 12+ 允许用户仅授予粗略位置，
+     * 因此精确或粗略任一获批即可继续向网页提供定位。
+     */
+    private fun handleGeolocationPermissionRequest(origin: String, callback: GeolocationPermissions.Callback) {
+        if (isLocationPermissionGranted()) {
+            invokeGeolocationPermission(origin, callback, true)
+            return
+        }
+        pendingWebLocationPermissionRequests.addLast(
+            PendingWebLocationPermissionRequest(origin, callback)
+        )
+        processNextWebLocationPermissionRequest()
+    }
+
+    private fun processNextWebLocationPermissionRequest() {
+        if (activeWebLocationPermissionRequest != null) return
+        while (true) {
+            val next = pendingWebLocationPermissionRequests.removeFirstOrNull() ?: return
+            if (isLocationPermissionGranted()) {
+                invokeGeolocationPermission(next.origin, next.callback, true)
+                continue
+            }
+            if (isFinishing || isDestroyed) {
+                invokeGeolocationPermission(next.origin, next.callback, false)
+                continue
+            }
+            activeWebLocationPermissionRequest = next
+            try {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    ),
+                    REQUEST_CODE_WEB_LOCATION
+                )
+            } catch (_: Exception) {
+                activeWebLocationPermissionRequest = null
+                invokeGeolocationPermission(next.origin, next.callback, false)
+                continue
+            }
+            return
+        }
+    }
+
+    private fun invokeGeolocationPermission(
+        origin: String,
+        callback: GeolocationPermissions.Callback,
+        granted: Boolean
+    ) {
+        try {
+            callback.invoke(origin, granted, false)
+        } catch (_: Exception) {}
+    }
+
     private fun deliverWebNotificationPermission(requestId: String, granted: Boolean) {
         val wv = webView ?: return
         val script = "(function(){ if (typeof window.__zeroPwaResolveNotificationPermission === 'function') { " +
@@ -746,6 +947,18 @@ class PwaContainerActivity : AppCompatActivity() {
         keepAliveSessionToken = null
         keepAlivePwa = null
         pendingWebNotificationPermissionRequests.clear()
+        pendingWebMediaPermissionRequests.forEach { denyWebPermissionRequest(it.request) }
+        pendingWebMediaPermissionRequests.clear()
+        activeWebMediaPermissionRequest?.let { denyWebPermissionRequest(it.request) }
+        activeWebMediaPermissionRequest = null
+        pendingWebLocationPermissionRequests.forEach {
+            invokeGeolocationPermission(it.origin, it.callback, false)
+        }
+        pendingWebLocationPermissionRequests.clear()
+        activeWebLocationPermissionRequest?.let {
+            invokeGeolocationPermission(it.origin, it.callback, false)
+        }
+        activeWebLocationPermissionRequest = null
         try {
             unregisterReceiver(languageReceiver)
         } catch (_: Exception) {}
@@ -783,6 +996,8 @@ fun PwaContainerScreen(
     onRequestBlobDownload: (transferId: String, fileName: String, mimeType: String, referer: String) -> Boolean,
     onKeepAliveConfigChanged: (PwaItem, WebView, Boolean) -> Unit,
     onWebNotificationPermissionRequest: (String) -> Unit,
+    onWebPermissionRequest: (PermissionRequest) -> Unit,
+    onGeolocationPermissionRequest: (String, GeolocationPermissions.Callback) -> Unit,
     onApplyTheme: (PwaItem, Bitmap?) -> Unit,
     onBackPressed: () -> Unit,
     onClose: () -> Unit
@@ -1087,7 +1302,9 @@ fun PwaContainerScreen(
                                 onTitleReceivedListener = { title ->
                                     currentTitle = title
                                 },
-                                onFileChooserListener = onOpenFileChooser
+                                onFileChooserListener = onOpenFileChooser,
+                                onPermissionRequestListener = onWebPermissionRequest,
+                                onGeolocationPermissionListener = onGeolocationPermissionRequest
                             )
 
                             // WebViewClient

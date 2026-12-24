@@ -171,6 +171,10 @@
     <string name="container_download_saved">文件已保存到下载目录：%1$s</string>
     <string name="container_download_saved_app">文件已保存到应用目录：%1$s</string>
     <string name="container_download_permission_denied">缺少存储权限，无法保存文件</string>
+    <string name="container_web_permission_mic_denied">未授予麦克风权限，请在系统设置中开启后使用语音功能</string>
+    <string name="container_web_permission_camera_denied">未授予相机权限，请在系统设置中开启后使用摄像头功能</string>
+    <string name="container_web_permission_mic_camera_denied">未授予麦克风和相机权限，请在系统设置中开启后使用语音和视频功能</string>
+    <string name="container_web_permission_location_denied">未授予定位权限，请在系统设置中开启后使用位置功能</string>
     <string name="download_confirm_title">确认下载</string>
     <string name="download_confirm_message">是否下载文件「%1$s」？</string>
     <string name="download_confirm_source">来源：%1$s</string>
