@@ -60,17 +60,17 @@ fun ThemeColorPickerSection(
     // 经典 Material 预设色盘
     val presetColors = remember {
         listOf(
-            0xFF24695C.toInt(), // 墨绿 (JourneyIn)
-            0xFF1A73E8.toInt(), // 谷歌蓝
-            0xFF1C1B1F.toInt(), // 暗夜黑
+            0xFF2F5BFF.toInt(), // 电光钴蓝
+            0xFF00B8A9.toInt(), // 跃动青绿
+            0xFFFF6B3D.toInt(), // 珊瑚橙
+            0xFFFFC94A.toInt(), // 暖阳黄
             0xFF6750A4.toInt(), // M3 经典紫
+            0xFF24695C.toInt(), // 墨绿
             0xFF0D47A1.toInt(), // 深海蓝
-            0xFF00796B.toInt(), // 薄荷青
             0xFF2E7D32.toInt(), // 森林绿
-            0xFFE65100.toInt(), // 暖阳橙
             0xFFB3261E.toInt(), // 绯红
             0xFF4E342E.toInt(), // 摩卡棕
-            0xFF37474F.toInt()  // 蓝灰
+            0xFF1C1B1F.toInt()  // 暗夜黑
         )
     }
 
@@ -125,7 +125,7 @@ fun ThemeColorPickerSection(
                             modifier = Modifier.size(14.dp)
                         )
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
                     ),
@@ -137,7 +137,7 @@ fun ThemeColorPickerSection(
         // 当前色彩实时预览与 Hex 输入栏
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(22.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -150,12 +150,12 @@ fun ThemeColorPickerSection(
                 Box(
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(selectedColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceVariant)
                         .border(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            RoundedCornerShape(12.dp)
+                            RoundedCornerShape(14.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -203,7 +203,7 @@ fun ThemeColorPickerSection(
                     singleLine = true,
                     isError = !isHexValid,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold
@@ -270,7 +270,7 @@ private fun ColorPresetItem(
 
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(42.dp)
             .clip(CircleShape)
             .background(color?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceVariant)
             .border(if (isSelected) 2.5.dp else 1.dp, borderColor, CircleShape)

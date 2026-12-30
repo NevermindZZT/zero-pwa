@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import com.letter.zeropwa.R
 import com.letter.zeropwa.data.model.PwaItem
+import com.letter.zeropwa.ui.components.ExpressiveLoadingIndicator
 
 @Composable
 fun PwaSplashScreen(
@@ -89,9 +91,9 @@ fun PwaSplashScreen(
             // 1. 图标展示 (大圆角 18dp，带细腻呼吸微动效与防裁切留白)
             Surface(
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(88.dp)
                     .scale(if (!isTimeout) scaleAnim else 1f),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = contentColor.copy(alpha = 0.08f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, contentColor.copy(alpha = 0.2f))
             ) {
@@ -100,7 +102,7 @@ fun PwaSplashScreen(
                         Image(
                             bitmap = iconBitmap.asImageBitmap(),
                             contentDescription = pwa.displayName,
-                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)),
                             contentScale = ContentScale.Fit
                         )
                     }
@@ -109,7 +111,7 @@ fun PwaSplashScreen(
                         Text(
                             text = pwa.displayName.take(1).uppercase(),
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             color = contentColor
                         )
                     }
@@ -121,7 +123,7 @@ fun PwaSplashScreen(
             // 2. 应用名称
             Text(
                 text = pwa.displayName,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                 color = contentColor
             )
 
@@ -140,15 +142,14 @@ fun PwaSplashScreen(
 
             if (!isTimeout) {
                 // 4. 加载中环形指示条
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.5.dp,
+                ExpressiveLoadingIndicator(
+                    modifier = Modifier.size(32.dp),
                     color = contentColor
                 )
             } else {
                 // 5. 超时诊断与重试卡片 (10 秒仍未有首帧上屏时呈现)
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(26.dp),
                     color = contentColor.copy(alpha = 0.12f),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -170,13 +171,13 @@ fun PwaSplashScreen(
                         ) {
                             Button(
                                 onClick = onRetry,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = CircleShape
                             ) {
                                 Text(stringResource(R.string.splash_retry))
                             }
                             FilledTonalButton(
                                 onClick = onDismiss,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = CircleShape
                             ) {
                                 Text(stringResource(R.string.splash_skip))
                             }

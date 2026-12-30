@@ -20,6 +20,10 @@
     <string name="home_empty_desc">Enter any website URL to extract Manifest\nand run in an isolated window with native feel</string>
     <string name="home_add_first">Add Your First PWA</string>
     <string name="home_add_fab">Add PWA</string>
+    <string name="home_my_pwas">My PWAs</string>
+    <string name="home_hero_title">Your PWA space</string>
+    <string name="home_hero_apps">%1$d apps ready</string>
+    <string name="home_hero_shortcuts">%1$d shortcuts</string>
     <string name="home_badge_pinned">Shortcut</string>
     <string name="home_chip_standalone">Standalone</string>
     <string name="home_chip_fullscreen">Fullscreen</string>

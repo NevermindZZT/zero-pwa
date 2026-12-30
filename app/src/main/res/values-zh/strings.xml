@@ -20,6 +20,10 @@
     <string name="home_empty_desc">输入任意网站地址，自动提取 Manifest\n并以独立任务窗口畅享原生体验</string>
     <string name="home_add_first">立即添加第一个 PWA</string>
     <string name="home_add_fab">添加 PWA</string>
+    <string name="home_my_pwas">我的 PWA</string>
+    <string name="home_hero_title">你的 PWA 空间</string>
+    <string name="home_hero_apps">已添加 %1$d 个应用</string>
+    <string name="home_hero_shortcuts">快捷菜单 %1$d 个</string>
     <string name="home_badge_pinned">快捷菜单</string>
     <string name="home_chip_standalone">独立应用</string>
     <string name="home_chip_fullscreen">沉浸全屏</string>

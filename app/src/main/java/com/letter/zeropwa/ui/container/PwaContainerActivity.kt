@@ -51,6 +51,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
@@ -59,6 +61,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -86,6 +89,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -109,6 +113,7 @@ import com.letter.zeropwa.keepalive.PwaNotificationHelper
 import com.letter.zeropwa.keepalive.PwaNotificationJsBridge
 import com.letter.zeropwa.shortcut.PwaShortcutManager
 import com.letter.zeropwa.ui.theme.ZeroPwaTheme
+import com.letter.zeropwa.ui.components.ExpressiveIconBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1745,8 +1750,22 @@ private fun DownloadConfirmDialog(
     val current = request ?: return
     AlertDialog(
         onDismissRequest = onCancel,
-        icon = { Icon(Icons.Default.Download, contentDescription = null) },
-        title = { Text(stringResource(R.string.download_confirm_title)) },
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            ExpressiveIconBadge(
+                icon = Icons.Default.Download,
+                size = 48.dp,
+                iconSize = 24.dp,
+                shape = RoundedCornerShape(18.dp)
+            )
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.download_confirm_title),
+                fontWeight = FontWeight.ExtraBold
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -1772,12 +1791,12 @@ private fun DownloadConfirmDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            Button(onClick = onConfirm, shape = CircleShape) {
                 Text(stringResource(R.string.download_confirm_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancel) {
+            TextButton(onClick = onCancel, shape = CircleShape) {
                 Text(stringResource(R.string.download_confirm_cancel))
             }
         }

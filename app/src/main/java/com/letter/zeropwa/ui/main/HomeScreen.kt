@@ -1,21 +1,24 @@
 package com.letter.zeropwa.ui.main
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,23 +29,16 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.outlined.Web
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,22 +48,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.letter.zeropwa.R
 import com.letter.zeropwa.data.AppThemeState
+import com.letter.zeropwa.data.PwaSortOrder
 import com.letter.zeropwa.data.model.PwaItem
+import com.letter.zeropwa.ui.components.ExpressiveBrandGradient
+import com.letter.zeropwa.ui.components.ExpressiveBrandMark
+import com.letter.zeropwa.ui.components.ExpressiveIconButton
+import com.letter.zeropwa.ui.components.ExpressiveOverlayScreen
+import com.letter.zeropwa.ui.components.ExpressivePillTag
+import com.letter.zeropwa.ui.components.ExpressiveSectionHeader
 import com.letter.zeropwa.ui.settings.SettingsActivity
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: MainViewModel
@@ -83,90 +86,63 @@ fun HomeScreen(
 
     val currentSortOrder by AppThemeState.pwaSortOrder.collectAsState()
     val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
+    val pinnedCount = pwaList.count { it.isPinnedToShortcuts }
+    val sortLabel = sortOrderLabel(currentSortOrder)
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-
-    Scaffold(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = stringResource(R.string.app_tagline),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showSortDialog = true }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Sort,
-                            contentDescription = stringResource(R.string.sort_order_title),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = {
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        ExpressiveOverlayScreen(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            titleBar = {
+                HomeHeader(
+                    onSortClick = { showSortDialog = true },
+                    onSettingsClick = {
                         context.startActivity(Intent(context, SettingsActivity::class.java))
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = stringResource(R.string.settings_title),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
-            )
-        },
-        floatingActionButton = {
-            // Material You 规范：完全去阴影，采用 Tonal Color 表达层次
-            ExtendedFloatingActionButton(
-                onClick = {
-                    viewModel.resetInspectState()
-                    showAddDialog = true
-                },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.home_add_fab), fontWeight = FontWeight.SemiBold) },
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 0.dp,
-                    pressedElevation = 0.dp,
-                    focusedElevation = 0.dp,
-                    hoveredElevation = 0.dp
-                ),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shape = RoundedCornerShape(18.dp)
-            )
-        }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+            }
+        ) { overlayPadding ->
+            val topInset = overlayPadding.calculateTopPadding()
             if (pwaList.isEmpty()) {
-                EmptyStateView(onAddClick = {
-                    viewModel.resetInspectState()
-                    showAddDialog = true
-                })
+                EmptyStateView(
+                    onAddClick = {
+                        viewModel.resetInspectState()
+                        showAddDialog = true
+                    },
+                    modifier = Modifier.padding(top = topInset)
+                )
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = topInset + 8.dp,
+                        bottom = 120.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    item(key = "hero") {
+                        HomeHeroCard(appCount = pwaList.size, pinnedCount = pinnedCount)
+                    }
+                    item(key = "section") {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        ExpressiveSectionHeader(
+                            title = stringResource(R.string.home_my_pwas),
+                            trailing = {
+                                ExpressivePillTag(
+                                    text = sortLabel,
+                                    leadingIcon = Icons.AutoMirrored.Filled.Sort
+                                )
+                            }
+                        )
+                    }
                     items(pwaList, key = { it.id }) { pwa ->
                         PwaItemCard(
                             pwa = pwa,
@@ -177,9 +153,37 @@ fun HomeScreen(
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 20.dp, bottom = 16.dp)
+        ) {
+            ExtendedFloatingActionButton(
+                onClick = {
+                    viewModel.resetInspectState()
+                    showAddDialog = true
+                },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = {
+                    Text(
+                        text = stringResource(R.string.home_add_fab),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    focusedElevation = 0.dp,
+                    hoveredElevation = 0.dp
+                )
+            )
+        }
     }
 
-    // Material 3 原生操作底栏 (彻底取代旧式系统的 DropdownMenu)
     val activeActionPwa = selectedActionPwa?.let { selected ->
         pwaList.find { it.id == selected.id } ?: selected
     }
@@ -199,18 +203,14 @@ fun HomeScreen(
         )
     }
 
-    // 排序模式切换 BottomSheet
     if (showSortDialog) {
         SortOrderBottomSheet(
             currentOrder = currentSortOrder,
-            onSelectOrder = { selected ->
-                viewModel.setSortOrder(selected)
-            },
+            onSelectOrder = { selected -> viewModel.setSortOrder(selected) },
             onDismiss = { showSortDialog = false }
         )
     }
 
-    // 添加 PWA BottomSheet
     if (showAddDialog) {
         AddPwaDialog(
             inspectState = inspectState,
@@ -240,7 +240,6 @@ fun HomeScreen(
         )
     }
 
-    // 编辑 PWA 参数 BottomSheet
     editingPwa?.let { pwa ->
         EditPwaDialog(
             pwa = pwa,
@@ -248,44 +247,155 @@ fun HomeScreen(
                 viewModel.updatePwa(updated, newIconUrl)
                 editingPwa = null
             },
-            onRefetchIcon = { url ->
-                viewModel.refetchIcon(url)
-            },
-            onValidateIcon = { url ->
-                viewModel.validateIconUrl(url)
-            },
+            onRefetchIcon = { url -> viewModel.refetchIcon(url) },
+            onValidateIcon = { url -> viewModel.validateIconUrl(url) },
             onDismiss = { editingPwa = null }
         )
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun HomeHeader(
+    onSortClick: () -> Unit,
+    onSettingsClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ExpressiveBrandMark(
+            modifier = Modifier.size(48.dp),
+            icon = Icons.Outlined.Web,
+            contentDescription = stringResource(R.string.app_name)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = stringResource(R.string.app_tagline),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        ExpressiveIconButton(
+            icon = Icons.AutoMirrored.Filled.Sort,
+            contentDescription = stringResource(R.string.sort_order_title),
+            onClick = onSortClick
+        )
+        ExpressiveIconButton(
+            icon = Icons.Default.Settings,
+            contentDescription = stringResource(R.string.settings_title),
+            onClick = onSettingsClick
+        )
+    }
+}
+
+@Composable
+private fun HomeHeroCard(
+    appCount: Int,
+    pinnedCount: Int
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp))
+            .background(ExpressiveBrandGradient)
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 14.dp)
+                .size(136.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.11f))
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 18.dp, bottom = 12.dp)
+                .size(80.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f))
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.home_hero_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = stringResource(R.string.home_hero_apps, appCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.86f)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Web,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+            if (pinnedCount > 0) {
+                ExpressivePillTag(
+                    text = stringResource(R.string.home_hero_shortcuts, pinnedCount),
+                    containerColor = Color.White.copy(alpha = 0.18f),
+                    contentColor = Color.White,
+                    leadingIcon = Icons.Default.TouchApp
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PwaItemCard(
     pwa: PwaItem,
     onClick: () -> Unit,
     onMoreClick: () -> Unit
 ) {
-    // 严格遵循 Material You 规范：无投影 (elevation=0)，通过 SurfaceContainer 纯色调区分
-    Card(
+    val iconFile = pwa.iconPath?.let { File(it) }
+    val accent = pwa.themeColor?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(28.dp))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onMoreClick
             ),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp,
-            pressedElevation = 0.dp,
-            focusedElevation = 0.dp,
-            hoveredElevation = 0.dp
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Row(
             modifier = Modifier
@@ -293,45 +403,48 @@ fun PwaItemCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 图标渲染 (SVG 与位图通用，大圆角更现代)
-            val iconFile = pwa.iconPath?.let { File(it) }
-            if (iconFile != null && iconFile.exists()) {
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                ) {
-                    Box(modifier = Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                accent.copy(alpha = 0.95f),
+                                accent.copy(alpha = 0.62f)
+                            )
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (iconFile != null && iconFile.exists()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(5.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.92f)
+                    ) {
                         AsyncImage(
                             model = iconFile,
                             contentDescription = pwa.displayName,
-                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp)
+                                .clip(RoundedCornerShape(12.dp)),
                             contentScale = ContentScale.Fit
                         )
                     }
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            pwa.themeColor?.let { Color(it) } ?: MaterialTheme.colorScheme.primaryContainer
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
+                } else {
                     Text(
                         text = pwa.displayName.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
                     )
                 }
             }
-
             Spacer(modifier = Modifier.width(14.dp))
-
-            // 信息展示
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -342,25 +455,8 @@ fun PwaItemCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (pwa.isPinnedToShortcuts) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_badge_pinned),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
                 }
-
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = pwa.startUrl,
                     style = MaterialTheme.typography.bodySmall,
@@ -368,99 +464,118 @@ fun PwaItemCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     val modeLabel = when (pwa.displayMode) {
                         PwaItem.DISPLAY_FULLSCREEN -> stringResource(R.string.home_chip_fullscreen)
                         PwaItem.DISPLAY_MINIMAL_UI -> stringResource(R.string.home_chip_minimal_ui)
                         else -> stringResource(R.string.home_chip_standalone)
                     }
-                    SuggestionChip(
-                        onClick = onClick,
-                        label = { Text(modeLabel, style = MaterialTheme.typography.labelSmall) },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
-                        ),
-                        border = null
-                    )
+                    ExpressivePillTag(text = modeLabel)
                     if (pwa.userAgentMode == PwaItem.UA_DESKTOP) {
-                        SuggestionChip(
-                            onClick = onClick,
-                            label = { Text(stringResource(R.string.home_chip_desktop), style = MaterialTheme.typography.labelSmall) },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
-                            ),
-                            border = null
+                        ExpressivePillTag(text = stringResource(R.string.home_chip_desktop))
+                    }
+                    if (pwa.isPinnedToShortcuts) {
+                        ExpressivePillTag(
+                            text = stringResource(R.string.home_badge_pinned),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            leadingIcon = Icons.Default.TouchApp
                         )
                     }
                 }
             }
-
-            // 单一整洁的更多菜单入口
-            IconButton(onClick = onMoreClick) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.action_edit),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Spacer(modifier = Modifier.width(4.dp))
+            ExpressiveIconButton(
+                icon = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.action_edit),
+                onClick = onMoreClick,
+                size = 40.dp,
+                iconSize = 20.dp,
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
-fun EmptyStateView(onAddClick: () -> Unit) {
+fun EmptyStateView(
+    onAddClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            modifier = Modifier.size(96.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shadowElevation = 0.dp
+        Box(
+            modifier = Modifier
+                .size(124.dp)
+                .clip(RoundedCornerShape(42.dp))
+                .background(ExpressiveBrandGradient),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.White.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Web,
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    modifier = Modifier.size(42.dp),
+                    tint = Color.White
                 )
             }
         }
-
         Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.home_empty_title),
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.home_empty_desc),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(24.dp))
-        androidx.compose.material3.Button(
+        Button(
             onClick = onAddClick,
-            shape = RoundedCornerShape(16.dp),
-            elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.height(52.dp),
+            elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 0.dp,
                 pressedElevation = 0.dp
             )
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.home_add_first), fontWeight = FontWeight.SemiBold)
+            Text(
+                text = stringResource(R.string.home_add_first),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
+}
+
+@Composable
+private fun sortOrderLabel(order: PwaSortOrder): String = when (order) {
+    PwaSortOrder.MANUAL -> stringResource(R.string.sort_manual)
+    PwaSortOrder.LAST_OPENED -> stringResource(R.string.sort_last_opened)
+    PwaSortOrder.NAME -> stringResource(R.string.sort_name)
+    PwaSortOrder.CREATED_AT -> stringResource(R.string.sort_created_at)
 }

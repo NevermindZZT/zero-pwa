@@ -7,14 +7,14 @@
   <img src="https://img.shields.io/badge/Platform-Android-green.svg?style=flat-square&logo=android" alt="Platform" />
   <img src="https://img.shields.io/badge/Target%20SDK-37-blue.svg?style=flat-square" alt="Target SDK" />
   <img src="https://img.shields.io/badge/Min%20SDK-26-brightgreen.svg?style=flat-square" alt="Min SDK" />
-  <img src="https://img.shields.io/badge/Kotlin-2.0.0-7F52FF.svg?style=flat-square&logo=kotlin" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%20You)-4285F4.svg?style=flat-square&logo=jetpackcompose" alt="Compose" />
+  <img src="https://img.shields.io/badge/Kotlin-2.2.10-7F52FF.svg?style=flat-square&logo=kotlin" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/UI-Material%203%20Expressive-4285F4.svg?style=flat-square&logo=materialdesign" alt="Compose" />
   <img src="https://img.shields.io/badge/Build-Passing-brightgreen.svg?style=flat-square" alt="Build Status" />
 </p>
 
 > **任意网站 · 独立窗口 · 原生体验**
 
-Zero PWA 是一个基于 Android 平台打造的现代化 PWA 运行容器与管理套件。全量遵循 **Material You (Material 3)** 规范并使用 **Jetpack Compose** 构建。它可以将任意网站自动嗅探并转化为拥有独立任务卡片、独立窗口、桌面自适应快捷方式与极致沉浸感的原生应用。
+Zero PWA 是一个基于 Android 平台打造的现代化 PWA 运行容器与管理套件。全量遵循 **Material 3 Expressive** 规范并使用 **Jetpack Compose** 构建。它可以将任意网站自动嗅探并转化为拥有独立任务卡片、独立窗口、桌面自适应快捷方式与极致沉浸感的原生应用。
 
 ---
 
@@ -65,13 +65,14 @@ Zero PWA 是一个基于 Android 平台打造的现代化 PWA 运行容器与管
    - 容器内置 WebSocket 透明追踪与网络恢复/切回前台自愈脉冲，加速断线重连。
 
 10. **自定义主题色与调色盘**
-    - 配备 Material 3 经典推荐色盘与 Hex 颜色代码自定义输入；
+    - 配备 Material 3 Expressive 品牌色盘、原网站提取色与 Hex 颜色代码自定义输入；
     - 支持一键还原网站原始提取色，且用户自定义颜色具备最高绝对优先级。
 
 11. **设置中心与全局主题 (参考 AlphaPro 设计)**
     - 项目 Hero 卡片、动态版本号徽章与 GitHub 项目主页横幅；
     - 全局深浅色模式切换（跟随系统 / 浅色模式 / 深色模式）及 Android 12+ Monet 动态壁纸取色；
-    - 统一遵循 Material You 无阴影纯色调海拔规范与精致操作底栏面板。
+    - 采用 MaterialExpressiveTheme、官方 Expressive LoadingIndicator 与 ButtonGroup 等组件，配合大圆角卡片、胶囊按钮与弹性动效；
+    - 默认启用大胆的电光钴蓝 / 跃动青绿 / 珊瑚橙品牌配色，动态壁纸取色可在设置中按需开启。
 
 ---
 
@@ -135,7 +136,7 @@ zero-pwa/
 │   │       ├── settings/                # 独立设置中心
 │   │       │   ├── SettingsActivity.kt
 │   │       │   └── SettingsScreen.kt
-│   │       └── theme/                   # Material You 动态色彩与 Typography
+│   │       └── theme/                   # Material 3 Expressive 色彩、圆角与 Typography
 │   └── src/test/java/                   # 单元测试 (Manifest 解析, Insets 映射, 边界约束)
 ├── keystore/                            # 签名凭据模板与说明
 └── build.sh                             # 本地快速构建脚本
@@ -148,7 +149,7 @@ zero-pwa/
 ### 依赖环境
 - **Java**: OpenJDK 17 (`JAVA_HOME`)
 - **Android SDK**: API 37 (`minSdk = 26`, `targetSdk = 37`, `compileSdk = 37`)
-- **Gradle**: 8.7 (Kotlin 2.0.0, AGP 8.4.1, Compose BOM 2024.05.00)
+- **Gradle**: 9.3.1 (AGP 9.1.1 内置 Kotlin 2.2.10，Compose BOM 2026.12.00 / Material3 1.5.0)
 
 ### 快速构建
 

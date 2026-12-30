@@ -37,7 +37,7 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putString(KEY_THEME_MODE, value.name).apply()
 
     var isDynamicColorEnabled: Boolean
-        get() = prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
+        get() = prefs.getBoolean(KEY_DYNAMIC_COLOR, false)
         set(value) = prefs.edit().putBoolean(KEY_DYNAMIC_COLOR, value).apply()
 
     var defaultImmersiveStatusBar: Boolean
@@ -92,7 +92,7 @@ object AppThemeState {
     private val _themeMode = MutableStateFlow(AppThemeMode.FOLLOW_SYSTEM)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
 
-    private val _dynamicColor = MutableStateFlow(true)
+    private val _dynamicColor = MutableStateFlow(false)
     val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
 
     private val _pwaSortOrder = MutableStateFlow(PwaSortOrder.MANUAL)

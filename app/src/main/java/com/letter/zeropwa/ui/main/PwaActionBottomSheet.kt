@@ -84,8 +84,8 @@ fun PwaActionBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier
@@ -102,9 +102,9 @@ fun PwaActionBottomSheet(
             ) {
                 val iconFile = pwa.iconPath?.let { File(it) }
                 Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+                    modifier = Modifier.size(62.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 ) {
                     if (iconFile != null && iconFile.exists()) {
@@ -112,7 +112,7 @@ fun PwaActionBottomSheet(
                             AsyncImage(
                                 model = iconFile,
                                 contentDescription = pwa.displayName,
-                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
                                 contentScale = ContentScale.Fit
                             )
                         }
@@ -164,8 +164,8 @@ fun PwaActionBottomSheet(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                        .height(54.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -179,7 +179,7 @@ fun PwaActionBottomSheet(
                 // 2. 菜单操作胶囊列表 (无任何深黑阴影，遵循 M3 色调容器规范)
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(28.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -212,16 +212,16 @@ fun PwaActionBottomSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                modifier = Modifier.size(36.dp),
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                modifier = Modifier.size(40.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.TouchApp,
                                         contentDescription = null,
                                         modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -230,7 +230,7 @@ fun PwaActionBottomSheet(
                                 Text(
                                     text = stringResource(R.string.action_toggle_shortcut),
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = when {
@@ -284,7 +284,7 @@ fun PwaActionBottomSheet(
                                     onMoveUp()
                                 },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = CircleShape
                             ) {
                                 Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -297,7 +297,7 @@ fun PwaActionBottomSheet(
                                     onMoveDown()
                                 },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = CircleShape
                             ) {
                                 Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -326,7 +326,7 @@ fun PwaActionBottomSheet(
                 // 3. 删除按钮
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(22.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showDeleteConfirm = true }
@@ -353,7 +353,7 @@ fun PwaActionBottomSheet(
                 // 删除二次确认卡片
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(28.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -376,7 +376,10 @@ fun PwaActionBottomSheet(
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = { showDeleteConfirm = false }) {
+                            TextButton(
+                                onClick = { showDeleteConfirm = false },
+                                shape = CircleShape
+                            ) {
                                 Text(stringResource(R.string.action_cancel), color = MaterialTheme.colorScheme.onErrorContainer)
                             }
                             Spacer(modifier = Modifier.width(8.dp))
@@ -388,7 +391,8 @@ fun PwaActionBottomSheet(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError
-                                )
+                                ),
+                                shape = CircleShape
                             ) {
                                 Text(stringResource(R.string.action_delete_confirm_btn))
                             }
@@ -415,16 +419,16 @@ private fun ActionMenuItem(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest
+            modifier = Modifier.size(40.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -433,7 +437,7 @@ private fun ActionMenuItem(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = subtitle,

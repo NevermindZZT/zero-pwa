@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,6 +69,10 @@ import coil.compose.AsyncImage
 import com.letter.zeropwa.R
 import com.letter.zeropwa.data.AppThemeState
 import com.letter.zeropwa.data.model.PwaItem
+import com.letter.zeropwa.ui.components.ExpressiveChoice
+import com.letter.zeropwa.ui.components.ExpressiveChoiceGroup
+import com.letter.zeropwa.ui.components.ExpressiveLoadingIndicator
+import com.letter.zeropwa.ui.components.ExpressiveSheetHeader
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -116,8 +121,8 @@ fun EditPwaDialog(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier
@@ -129,34 +134,18 @@ fun EditPwaDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 头部标题栏
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.dialog_edit_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.dialog_edit_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel))
-                }
-            }
+            ExpressiveSheetHeader(
+                title = stringResource(R.string.dialog_edit_title),
+                subtitle = stringResource(R.string.dialog_edit_subtitle),
+                icon = Icons.Default.Tune,
+                onDismiss = onDismiss
+            )
 
             // 1. 图标管理卡片 (支持实时预览、重新获取与自定义 URL 设置)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ) {
@@ -177,7 +166,7 @@ fun EditPwaDialog(
 
                         Surface(
                             modifier = Modifier.size(60.dp),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         ) {
@@ -186,7 +175,7 @@ fun EditPwaDialog(
                                     AsyncImage(
                                         model = iconModel,
                                         contentDescription = "App Icon",
-                                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
                                         contentScale = ContentScale.Fit
                                     )
                                 }
@@ -249,13 +238,12 @@ fun EditPwaDialog(
                                 .weight(1f)
                                 .height(42.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(18.dp)
                         ) {
                             if (isRefetchingIcon) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary
+                                ExpressiveLoadingIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
@@ -281,7 +269,7 @@ fun EditPwaDialog(
                                 .weight(1f)
                                 .height(42.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(18.dp)
                         ) {
                             Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -296,8 +284,8 @@ fun EditPwaDialog(
                     // 展开的自定义图标 URL 输入区
                     if (showCustomUrlInput) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -310,7 +298,7 @@ fun EditPwaDialog(
                                     label = { Text(stringResource(R.string.icon_custom_url_label)) },
                                     placeholder = { Text(stringResource(R.string.icon_custom_url_placeholder)) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     modifier = Modifier.fillMaxWidth(),
                                     trailingIcon = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -347,13 +335,12 @@ fun EditPwaDialog(
                                         }
                                     },
                                     enabled = customUrlText.isNotBlank() && !isValidatingCustomUrl,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     if (isValidatingCustomUrl) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp,
+                                        ExpressiveLoadingIndicator(
+                                            modifier = Modifier.size(18.dp),
                                             color = MaterialTheme.colorScheme.onPrimary
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -374,7 +361,7 @@ fun EditPwaDialog(
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.dialog_name_label)) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -384,7 +371,7 @@ fun EditPwaDialog(
                 onValueChange = { startUrl = it },
                 label = { Text(stringResource(R.string.dialog_start_url_label)) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -395,7 +382,7 @@ fun EditPwaDialog(
                 onColorChanged = { themeColor = it }
             )
 
-            // 5. 运行模式 Chip
+            // 5. 运行模式选择（M3 Expressive ButtonGroup）
             Column {
                 Text(
                     text = stringResource(R.string.dialog_window_mode),
@@ -403,39 +390,19 @@ fun EditPwaDialog(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = displayMode == PwaItem.DISPLAY_STANDALONE,
-                        onClick = { displayMode = PwaItem.DISPLAY_STANDALONE },
-                        label = { Text(stringResource(R.string.home_chip_standalone)) },
-                        leadingIcon = if (displayMode == PwaItem.DISPLAY_STANDALONE) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = displayMode == PwaItem.DISPLAY_FULLSCREEN,
-                        onClick = { displayMode = PwaItem.DISPLAY_FULLSCREEN },
-                        label = { Text(stringResource(R.string.home_chip_fullscreen)) },
-                        leadingIcon = if (displayMode == PwaItem.DISPLAY_FULLSCREEN) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = displayMode == PwaItem.DISPLAY_MINIMAL_UI,
-                        onClick = { displayMode = PwaItem.DISPLAY_MINIMAL_UI },
-                        label = { Text(stringResource(R.string.home_chip_minimal_ui)) },
-                        leadingIcon = if (displayMode == PwaItem.DISPLAY_MINIMAL_UI) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                ExpressiveChoiceGroup(
+                    options = listOf(
+                        ExpressiveChoice(PwaItem.DISPLAY_STANDALONE, stringResource(R.string.home_chip_standalone)),
+                        ExpressiveChoice(PwaItem.DISPLAY_FULLSCREEN, stringResource(R.string.home_chip_fullscreen)),
+                        ExpressiveChoice(PwaItem.DISPLAY_MINIMAL_UI, stringResource(R.string.home_chip_minimal_ui))
+                    ),
+                    selected = displayMode,
+                    onSelected = { displayMode = it }
+                )
             }
 
-            // 6. 浏览器 User-Agent Chip
+            // 6. 浏览器 User-Agent 选择
             Column {
                 Text(
                     text = stringResource(R.string.dialog_ua_mode),
@@ -443,28 +410,15 @@ fun EditPwaDialog(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = userAgentMode == PwaItem.UA_DEFAULT,
-                        onClick = { userAgentMode = PwaItem.UA_DEFAULT },
-                        label = { Text(stringResource(R.string.dialog_ua_mobile)) },
-                        leadingIcon = if (userAgentMode == PwaItem.UA_DEFAULT) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = userAgentMode == PwaItem.UA_DESKTOP,
-                        onClick = { userAgentMode = PwaItem.UA_DESKTOP },
-                        label = { Text(stringResource(R.string.dialog_ua_desktop)) },
-                        leadingIcon = if (userAgentMode == PwaItem.UA_DESKTOP) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                ExpressiveChoiceGroup(
+                    options = listOf(
+                        ExpressiveChoice(PwaItem.UA_DEFAULT, stringResource(R.string.dialog_ua_mobile)),
+                        ExpressiveChoice(PwaItem.UA_DESKTOP, stringResource(R.string.dialog_ua_desktop))
+                    ),
+                    selected = userAgentMode,
+                    onSelected = { userAgentMode = it }
+                )
             }
 
             // 7. 状态栏图标与文字风格
@@ -475,42 +429,22 @@ fun EditPwaDialog(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = iconMode == PwaItem.STATUS_BAR_ICON_AUTO,
-                        onClick = { iconMode = PwaItem.STATUS_BAR_ICON_AUTO },
-                        label = { Text(stringResource(R.string.dialog_status_bar_auto)) },
-                        leadingIcon = if (iconMode == PwaItem.STATUS_BAR_ICON_AUTO) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = iconMode == PwaItem.STATUS_BAR_ICON_DARK,
-                        onClick = { iconMode = PwaItem.STATUS_BAR_ICON_DARK },
-                        label = { Text(stringResource(R.string.dialog_status_bar_dark)) },
-                        leadingIcon = if (iconMode == PwaItem.STATUS_BAR_ICON_DARK) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                    FilterChip(
-                        selected = iconMode == PwaItem.STATUS_BAR_ICON_LIGHT,
-                        onClick = { iconMode = PwaItem.STATUS_BAR_ICON_LIGHT },
-                        label = { Text(stringResource(R.string.dialog_status_bar_light)) },
-                        leadingIcon = if (iconMode == PwaItem.STATUS_BAR_ICON_LIGHT) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
-                }
+                Spacer(modifier = Modifier.height(8.dp))
+                ExpressiveChoiceGroup(
+                    options = listOf(
+                        ExpressiveChoice(PwaItem.STATUS_BAR_ICON_AUTO, stringResource(R.string.dialog_status_bar_auto)),
+                        ExpressiveChoice(PwaItem.STATUS_BAR_ICON_DARK, stringResource(R.string.dialog_status_bar_dark)),
+                        ExpressiveChoice(PwaItem.STATUS_BAR_ICON_LIGHT, stringResource(R.string.dialog_status_bar_light))
+                    ),
+                    selected = iconMode,
+                    onSelected = { iconMode = it }
+                )
             }
 
             // 8. 开关卡片
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -638,7 +572,7 @@ fun EditPwaDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(22.dp),
                 elevation = ButtonDefaults.buttonElevation(
                     defaultElevation = 0.dp,
                     pressedElevation = 0.dp

@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,10 +16,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bolt
@@ -45,24 +43,14 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Web
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.Web
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -78,9 +66,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.letter.zeropwa.BuildConfig
@@ -92,11 +82,22 @@ import com.letter.zeropwa.data.AppThemeMode
 import com.letter.zeropwa.data.AppThemeState
 import com.letter.zeropwa.data.PwaSortOrder
 import com.letter.zeropwa.data.db.PwaRepository
+import com.letter.zeropwa.ui.components.ExpressiveBrandGradient
+import com.letter.zeropwa.ui.components.ExpressiveCard
+import com.letter.zeropwa.ui.components.ExpressiveChoice
+import com.letter.zeropwa.ui.components.ExpressiveChoiceGroup
+import com.letter.zeropwa.ui.components.ExpressiveDivider
+import com.letter.zeropwa.ui.components.ExpressiveIconBadge
+import com.letter.zeropwa.ui.components.ExpressiveIconButton
+import com.letter.zeropwa.ui.components.ExpressiveOverlayScreen
+import com.letter.zeropwa.ui.components.ExpressivePageHeader
+import com.letter.zeropwa.ui.components.ExpressivePillTag
+import com.letter.zeropwa.ui.components.ExpressiveSectionHeader
+import com.letter.zeropwa.ui.components.ExpressiveSwitchRow
 import kotlinx.coroutines.launch
 
 private const val GITHUB_REPO_URL = "https://github.com/NevermindZZT/zero-pwa"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit = {}
@@ -130,7 +131,7 @@ fun SettingsScreen(
         )
     }
 
-    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
@@ -145,48 +146,54 @@ fun SettingsScreen(
         }
     }
 
-    Scaffold(
+    val languageOptions = listOf(
+        ExpressiveChoice(AppLanguageOption.SYSTEM, stringResource(R.string.language_system)),
+        ExpressiveChoice(AppLanguageOption.SIMPLIFIED_CHINESE, stringResource(R.string.language_chinese)),
+        ExpressiveChoice(AppLanguageOption.ENGLISH, stringResource(R.string.language_english))
+    )
+    val themeOptions = listOf(
+        ExpressiveChoice(AppThemeMode.FOLLOW_SYSTEM, stringResource(R.string.pref_theme_system)),
+        ExpressiveChoice(AppThemeMode.LIGHT, stringResource(R.string.pref_theme_light)),
+        ExpressiveChoice(AppThemeMode.DARK, stringResource(R.string.pref_theme_dark))
+    )
+    val sortRowOne = listOf(
+        ExpressiveChoice(PwaSortOrder.MANUAL, stringResource(R.string.sort_manual)),
+        ExpressiveChoice(PwaSortOrder.LAST_OPENED, stringResource(R.string.sort_last_opened))
+    )
+    val sortRowTwo = listOf(
+        ExpressiveChoice(PwaSortOrder.NAME, stringResource(R.string.sort_name)),
+        ExpressiveChoice(PwaSortOrder.CREATED_AT, stringResource(R.string.sort_created_at))
+    )
+
+    ExpressiveOverlayScreen(
         modifier = Modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_cancel)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+        containerColor = MaterialTheme.colorScheme.background,
+        titleBar = {
+            ExpressivePageHeader(
+                title = stringResource(R.string.settings_title),
+                onBack = onBack
             )
         }
-    ) { paddingValues ->
+    ) { overlayPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(
+                    top = overlayPadding.calculateTopPadding() + 4.dp,
+                    bottom = 32.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // 1. 项目 Hero 卡片与版本号展示 (参考 AlphaPro)
             ProjectHeroCard(
                 versionName = BuildConfig.VERSION_NAME,
                 versionCode = BuildConfig.VERSION_CODE,
                 repoUrl = GITHUB_REPO_URL,
                 onOpenRepo = {
                     try {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_REPO_URL))
-                        context.startActivity(intent)
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_REPO_URL)))
                     } catch (_: Exception) {}
                 },
                 onCopyRepo = {
@@ -196,83 +203,52 @@ fun SettingsScreen(
                 }
             )
 
-            // 2. 应用语言设置
-            SettingsSectionHeader(title = stringResource(R.string.language_title), icon = Icons.Default.Language)
-            SettingsCard {
+            ExpressiveSectionHeader(
+                title = stringResource(R.string.language_title),
+                icon = Icons.Default.Language
+            )
+            ExpressiveCard {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.language_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AppLanguageOption.entries.forEach { option ->
-                            FilterChip(
-                                selected = selectedLanguage == option,
-                                onClick = {
-                                    selectedLanguage = option
-                                    AppLanguage.set(context, option)
-                                },
-                                label = { Text(stringResource(option.labelRes), style = MaterialTheme.typography.labelMedium) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            )
+                    ExpressiveChoiceGroup(
+                        options = languageOptions,
+                        selected = selectedLanguage,
+                        onSelected = { option ->
+                            selectedLanguage = option
+                            AppLanguage.set(context, option)
                         }
-                    }
+                    )
                 }
             }
 
-            // 3. 外观与主题设置组
-            SettingsSectionHeader(title = stringResource(R.string.settings_appearance), icon = Icons.Default.Palette)
-            SettingsCard {
+            ExpressiveSectionHeader(
+                title = stringResource(R.string.settings_appearance),
+                icon = Icons.Default.Palette
+            )
+            ExpressiveCard {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.settings_theme_mode),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
                     )
-
-                    // 三段式主题单选按钮
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AppThemeMode.entries.forEach { mode ->
-                            val label = when (mode) {
-                                AppThemeMode.FOLLOW_SYSTEM -> stringResource(R.string.pref_theme_system)
-                                AppThemeMode.LIGHT -> stringResource(R.string.pref_theme_light)
-                                AppThemeMode.DARK -> stringResource(R.string.pref_theme_dark)
-                            }
-                            FilterChip(
-                                selected = themeMode == mode,
-                                onClick = { AppThemeState.setThemeMode(context, mode) },
-                                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-                    // Monet 动态壁纸取色开关 (Android 12+)
-                    SettingsSwitchRow(
+                    ExpressiveChoiceGroup(
+                        options = themeOptions,
+                        selected = themeMode,
+                        onSelected = { mode -> AppThemeState.setThemeMode(context, mode) }
+                    )
+                    ExpressiveDivider()
+                    ExpressiveSwitchRow(
                         title = stringResource(R.string.settings_dynamic_color),
                         subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             stringResource(R.string.settings_dynamic_color_desc)
@@ -287,14 +263,16 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. PWA 全局默认偏好设置组
-            SettingsSectionHeader(title = stringResource(R.string.settings_pwa_defaults), icon = Icons.Default.Tune)
-            SettingsCard {
+            ExpressiveSectionHeader(
+                title = stringResource(R.string.settings_pwa_defaults),
+                icon = Icons.Default.Tune
+            )
+            ExpressiveCard {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    SettingsSwitchRow(
+                    ExpressiveSwitchRow(
                         title = stringResource(R.string.settings_def_immersive),
                         subtitle = stringResource(R.string.settings_def_immersive_desc),
                         icon = Icons.Default.Layers,
@@ -304,10 +282,8 @@ fun SettingsScreen(
                             prefs.defaultImmersiveStatusBar = it
                         }
                     )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-                    SettingsSwitchRow(
+                    ExpressiveDivider()
+                    ExpressiveSwitchRow(
                         title = stringResource(R.string.settings_def_floating),
                         subtitle = stringResource(R.string.settings_def_floating_desc),
                         icon = Icons.Default.Tune,
@@ -317,10 +293,8 @@ fun SettingsScreen(
                             prefs.defaultFloatingToolHandle = it
                         }
                     )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-                    SettingsSwitchRow(
+                    ExpressiveDivider()
+                    ExpressiveSwitchRow(
                         title = stringResource(R.string.settings_def_splash),
                         subtitle = stringResource(R.string.settings_def_splash_desc),
                         icon = Icons.Default.HourglassEmpty,
@@ -330,10 +304,8 @@ fun SettingsScreen(
                             prefs.defaultSplashScreen = it
                         }
                     )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-                    SettingsSwitchRow(
+                    ExpressiveDivider()
+                    ExpressiveSwitchRow(
                         title = stringResource(R.string.settings_def_multi_window),
                         subtitle = stringResource(R.string.settings_def_multi_window_desc),
                         icon = Icons.Default.OpenInBrowser,
@@ -343,98 +315,81 @@ fun SettingsScreen(
                             prefs.defaultAllowMultipleWindows = it
                         }
                     )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
+                    ExpressiveDivider()
                     Text(
                         text = stringResource(R.string.settings_def_sort_order),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = stringResource(R.string.settings_def_sort_order_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PwaSortOrder.entries.take(2).forEach { order ->
-                            val label = when (order) {
-                                PwaSortOrder.MANUAL -> stringResource(R.string.sort_manual)
-                                PwaSortOrder.LAST_OPENED -> stringResource(R.string.sort_last_opened)
-                                PwaSortOrder.NAME -> stringResource(R.string.sort_name)
-                                PwaSortOrder.CREATED_AT -> stringResource(R.string.sort_created_at)
-                            }
-                            FilterChip(
-                                selected = pwaSortOrder == order,
-                                onClick = { AppThemeState.setSortOrder(context, order) },
-                                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PwaSortOrder.entries.drop(2).forEach { order ->
-                            val label = when (order) {
-                                PwaSortOrder.MANUAL -> stringResource(R.string.sort_manual)
-                                PwaSortOrder.LAST_OPENED -> stringResource(R.string.sort_last_opened)
-                                PwaSortOrder.NAME -> stringResource(R.string.sort_name)
-                                PwaSortOrder.CREATED_AT -> stringResource(R.string.sort_created_at)
-                            }
-                            FilterChip(
-                                selected = pwaSortOrder == order,
-                                onClick = { AppThemeState.setSortOrder(context, order) },
-                                label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                        }
-                    }
+                    ExpressiveChoiceGroup(
+                        options = sortRowOne,
+                        selected = pwaSortOrder,
+                        onSelected = { order -> AppThemeState.setSortOrder(context, order) }
+                    )
+                    ExpressiveChoiceGroup(
+                        options = sortRowTwo,
+                        selected = pwaSortOrder,
+                        onSelected = { order -> AppThemeState.setSortOrder(context, order) }
+                    )
                 }
             }
 
-            // 5. 桌面长按快捷菜单设置组
-            SettingsSectionHeader(title = stringResource(R.string.settings_shortcut_menu), icon = Icons.Default.TouchApp)
-            SettingsCard {
+            ExpressiveSectionHeader(
+                title = stringResource(R.string.settings_shortcut_menu),
+                icon = Icons.Default.TouchApp
+            )
+            ExpressiveCard {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    SettingsSwitchRow(
+                    ExpressiveSwitchRow(
                         title = stringResource(R.string.settings_enable_shortcut_menu),
                         subtitle = stringResource(R.string.settings_enable_shortcut_menu_desc),
                         icon = Icons.Default.TouchApp,
                         checked = shortcutMenuEnabled,
                         onCheckedChange = { AppThemeState.setShortcutMenuEnabled(context, it) }
                     )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-                    Text(
-                        text = stringResource(R.string.settings_shortcut_menu_count, includedCount, pwaList.size),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                    )
+                    ExpressiveDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_shortcut_menu_count, includedCount, pwaList.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (includedCount > 0) {
+                            ExpressivePillTag(
+                                text = "$includedCount / ${pwaList.size}",
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
                     Text(
                         text = stringResource(R.string.settings_shortcut_menu_tip),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         FilledTonalButton(
                             onClick = { scope.launch { repository.setAllPinnedToShortcuts(true) } },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
                             enabled = shortcutMenuEnabled && pwaList.any { !it.isPinnedToShortcuts },
-                            shape = RoundedCornerShape(12.dp)
+                            shape = CircleShape
                         ) {
                             Text(
                                 text = stringResource(R.string.settings_shortcut_add_all),
@@ -444,9 +399,11 @@ fun SettingsScreen(
                         }
                         OutlinedButton(
                             onClick = { scope.launch { repository.setAllPinnedToShortcuts(false) } },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
                             enabled = shortcutMenuEnabled && includedCount > 0,
-                            shape = RoundedCornerShape(12.dp)
+                            shape = CircleShape
                         ) {
                             Text(
                                 text = stringResource(R.string.settings_shortcut_remove_all),
@@ -455,82 +412,71 @@ fun SettingsScreen(
                             )
                         }
                     }
-
                     if (shortcutMenuEnabled && includedCount == 0 && pwaList.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.settings_shortcut_menu_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_shortcut_menu_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // 6. 后台运行与网络保活设置组
-            SettingsSectionHeader(title = stringResource(R.string.settings_bg_keepalive), icon = Icons.Default.BatteryChargingFull)
-            SettingsCard {
+            ExpressiveSectionHeader(
+                title = stringResource(R.string.settings_bg_keepalive),
+                icon = Icons.Default.BatteryChargingFull
+            )
+            ExpressiveCard {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // 忽略电池优化白名单 (保持后台 Socket 与网络不中断)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                    if (!isIgnoringBattery) {
-                                        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                            data = Uri.parse("package:${context.packageName}")
-                                        }
-                                        try {
-                                            context.startActivity(intent)
-                                        } catch (_: Exception) {
-                                            val fallbackIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                            try { context.startActivity(fallbackIntent) } catch (_: Exception) {}
-                                        }
-                                    } else {
-                                        Toast.makeText(context, context.getString(R.string.settings_battery_active_toast), Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            },
-                        verticalAlignment = Alignment.CenterVertically
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { requestIgnoreBatteryOptimization(context, isIgnoringBattery) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.size(36.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (isIgnoringBattery) Icons.Default.CheckCircle else Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (isIgnoringBattery) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        ExpressiveIconBadge(
+                            icon = if (isIgnoringBattery) Icons.Default.CheckCircle else Icons.Default.Bolt,
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            shape = RoundedCornerShape(14.dp),
+                            containerColor = if (isIgnoringBattery) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            contentColor = if (isIgnoringBattery) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
                             }
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = stringResource(R.string.settings_ignore_battery),
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
                                 if (isIgnoringBattery) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(4.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.settings_ignore_battery_active),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                        )
-                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    ExpressivePillTag(
+                                        text = stringResource(R.string.settings_ignore_battery_active),
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
                                 }
                             }
                             Text(
@@ -543,52 +489,28 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = isIgnoringBattery,
-                            onCheckedChange = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                    try {
-                                        context.startActivity(intent)
-                                    } catch (_: Exception) {
-                                        val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                        try { context.startActivity(fallback) } catch (_: Exception) {}
-                                    }
-                                }
-                            }
+                            onCheckedChange = { requestIgnoreBatteryOptimization(context, false) }
                         )
                     }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-
-                    // 前台自愈脉冲机制说明
+                    ExpressiveDivider()
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            modifier = Modifier.size(36.dp),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(14.dp))
+                        ExpressiveIconBadge(
+                            icon = Icons.Default.Tune,
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            shape = RoundedCornerShape(14.dp)
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.settings_pulse_title),
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = stringResource(R.string.settings_pulse_desc),
@@ -596,41 +518,52 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_built_in),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+                        ExpressivePillTag(
+                            text = stringResource(R.string.settings_built_in),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     }
                 }
             }
 
-            // 7. 关于与开发者信息
-            SettingsSectionHeader(title = stringResource(R.string.settings_about), icon = Icons.Default.Info)
-            SettingsCard {
+            ExpressiveSectionHeader(
+                title = stringResource(R.string.settings_about),
+                icon = Icons.Default.Info
+            )
+            ExpressiveCard {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AboutInfoRow(title = stringResource(R.string.settings_developer), value = "Letter (NevermindZZT)")
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    AboutInfoRow(title = stringResource(R.string.settings_arch), value = "Jetpack Compose · Material 3 · Kotlin 2.0")
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    AboutInfoRow(title = stringResource(R.string.settings_build_env), value = "AGP 8.4.1 · Java 17 · Android SDK 37")
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    ExpressiveDivider()
+                    AboutInfoRow(title = stringResource(R.string.settings_arch), value = "Compose · Material 3 Expressive · Kotlin 2.2")
+                    ExpressiveDivider()
+                    AboutInfoRow(title = stringResource(R.string.settings_build_env), value = "AGP 9.1.1 · Gradle 9.3.1 · SDK 37")
+                    ExpressiveDivider()
                     AboutInfoRow(title = stringResource(R.string.settings_license), value = "MIT License")
                 }
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+}
+
+private fun requestIgnoreBatteryOptimization(context: Context, alreadyIgnoring: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+    if (alreadyIgnoring) {
+        Toast.makeText(context, context.getString(R.string.settings_battery_active_toast), Toast.LENGTH_SHORT).show()
+        return
+    }
+    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        data = Uri.parse("package:${context.packageName}")
+    }
+    try {
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (_: Exception) {}
     }
 }
 
@@ -642,79 +575,73 @@ private fun ProjectHeroCard(
     onOpenRepo: () -> Unit,
     onCopyRepo: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(32.dp))
+            .background(ExpressiveBrandGradient)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 16.dp)
+                .size(132.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.11f))
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 应用图标
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(56.dp)
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Web,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Web,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp)
+                    )
                 }
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = "v$versionName ($versionCode)",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.app_tagline),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    ExpressivePillTag(
+                        text = "v$versionName ($versionCode)",
+                        containerColor = Color.White.copy(alpha = 0.18f),
+                        contentColor = Color.White
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // GitHub Repository 卡片 (支持点击跳转与复制)
+            Text(
+                text = stringResource(R.string.app_tagline),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.88f)
+            )
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onOpenRepo)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(onClick = onOpenRepo),
+                shape = RoundedCornerShape(22.dp),
+                color = Color.White.copy(alpha = 0.16f),
+                contentColor = Color.White
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -723,14 +650,14 @@ private fun ProjectHeroCard(
                     Icon(
                         imageVector = Icons.Default.Code,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.settings_repo_title),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = repoUrl,
@@ -738,124 +665,34 @@ private fun ProjectHeroCard(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp
                             ),
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    IconButton(onClick = onCopyRepo, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = stringResource(R.string.handle_copy),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(onClick = onOpenRepo, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = stringResource(R.string.handle_browser),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    ExpressiveIconButton(
+                        icon = Icons.Default.ContentCopy,
+                        contentDescription = stringResource(R.string.handle_copy),
+                        onClick = onCopyRepo,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        shape = CircleShape,
+                        containerColor = Color.White.copy(alpha = 0.16f),
+                        contentColor = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    ExpressiveIconButton(
+                        icon = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = stringResource(R.string.handle_browser),
+                        onClick = onOpenRepo,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        shape = CircleShape,
+                        containerColor = Color.White.copy(alpha = 0.16f),
+                        contentColor = Color.White
+                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsSectionHeader(
-    title: String,
-    icon: ImageVector
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        )
-    }
-}
-
-@Composable
-private fun SettingsCard(
-    content: @Composable () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun SettingsSwitchRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    checked: Boolean,
-    enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline
-            )
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange
-        )
     }
 }
 
@@ -872,12 +709,15 @@ private fun AboutInfoRow(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End
         )
     }
 }

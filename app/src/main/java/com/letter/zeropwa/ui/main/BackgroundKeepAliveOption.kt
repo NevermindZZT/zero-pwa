@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,51 +114,67 @@ fun BackgroundKeepAliveOption(
         }
 
         if (checked && !notificationsAllowed) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = stringResource(R.string.keepalive_notification_permission_missing),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = {
-                    if (needsRuntimeNotificationPermission) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        KeepAlivePermissions.openAppNotificationSettings(context)
-                    }
-                }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = stringResource(
-                            if (needsRuntimeNotificationPermission) {
-                                R.string.keepalive_notification_grant
-                            } else {
-                                R.string.keepalive_notification_open_settings
-                            }
-                        )
+                        text = stringResource(R.string.keepalive_notification_permission_missing),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f)
                     )
+                    TextButton(
+                        onClick = {
+                            if (needsRuntimeNotificationPermission) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                KeepAlivePermissions.openAppNotificationSettings(context)
+                            }
+                        },
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (needsRuntimeNotificationPermission) {
+                                    R.string.keepalive_notification_grant
+                                } else {
+                                    R.string.keepalive_notification_open_settings
+                                }
+                            )
+                        )
+                    }
                 }
             }
         }
 
         if (checked && !batteryUnrestricted) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = stringResource(R.string.keepalive_battery_warning),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = {
-                    KeepAlivePermissions.openBatteryOptimizationSettings(context)
-                }) {
-                    Text(text = stringResource(R.string.keepalive_battery_open_settings))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.keepalive_battery_warning),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { KeepAlivePermissions.openBatteryOptimizationSettings(context) },
+                        shape = CircleShape
+                    ) {
+                        Text(text = stringResource(R.string.keepalive_battery_open_settings))
+                    }
                 }
             }
         }
