@@ -205,6 +205,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** 保存长按拖动后的列表顺序 */
+    fun reorderPwas(orderedIds: List<Long>) {
+        viewModelScope.launch {
+            repository.reorderPwas(orderedIds)
+        }
+    }
+
     fun setSortOrder(order: com.letter.zeropwa.data.PwaSortOrder) {
         com.letter.zeropwa.data.AppThemeState.setSortOrder(getApplication(), order)
     }

@@ -1,6 +1,7 @@
 package com.letter.zeropwa
 
 import com.letter.zeropwa.data.PwaSortOrder
+import com.letter.zeropwa.data.mergeReorderedIds
 import com.letter.zeropwa.data.model.PwaItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -39,5 +40,24 @@ class PwaSortOrderTest {
         assertEquals(3L, list[0].id)
         assertEquals(2L, list[1].id)
         assertEquals(1L, list[2].id)
+    }
+
+    @Test
+    fun mergeReorderedIdsNormalizesDragOrder() {
+        // 正常拖动后的顺序保持不变
+        assertEquals(
+            listOf(3L, 1L, 2L),
+            mergeReorderedIds(listOf(3L, 1L, 2L), listOf(1L, 2L, 3L))
+        )
+        // 已删除的 id 会被忽略，新顺序中缺失的现有项追加到末尾
+        assertEquals(
+            listOf(2L, 1L, 3L),
+            mergeReorderedIds(listOf(99L, 2L, 1L), listOf(1L, 2L, 3L))
+        )
+        // 重复 id 不会造成重复写入
+        assertEquals(
+            listOf(2L, 1L, 3L),
+            mergeReorderedIds(listOf(2L, 2L, 1L), listOf(1L, 2L, 3L))
+        )
     }
 }

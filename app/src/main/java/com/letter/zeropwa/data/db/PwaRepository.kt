@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import com.letter.zeropwa.data.AppPreferences
 import com.letter.zeropwa.data.AppThemeState
 import com.letter.zeropwa.data.PwaSortOrder
+import com.letter.zeropwa.data.mergeReorderedIds
 import com.letter.zeropwa.data.model.PwaItem
 import com.letter.zeropwa.shortcut.PwaShortcutManager
 import kotlinx.coroutines.CoroutineScope
@@ -175,6 +176,21 @@ class PwaRepository private constructor(private val context: Context) {
         if (prefs.pwaSortOrder != PwaSortOrder.MANUAL) {
             AppThemeState.setSortOrder(context, PwaSortOrder.MANUAL)
         }
+    }
+
+    /**
+     * 按长按拖动后的顺序持久化手动排序，并自动切换到自定义排序模式。
+     * 先写入新的 sort_order 再切换排序偏好，避免偏好变化触发刷新时读到旧顺序。
+     */
+    suspend fun reorderPwas(orderedIds: List<Long>) = withContext(Dispatchers.IO) {
+        if (orderedIds.isEmpty()) return@withContext
+        val existingIds = dbHelper.getAll("sort_order ASC, created_at DESC").map { it.id }
+        val finalIds = mergeReorderedIds(orderedIds, existingIds)
+        if (finalIds.isEmpty()) return@withContext
+        val batch = finalIds.mapIndexed { idx, id -> id to idx + 1 }
+        dbHelper.updateBatchSortOrders(batch)
+        ensureManualSortOrder()
+        refreshList()
     }
 
     private fun persistListOrder(orderedList: List<PwaItem>) {

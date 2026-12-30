@@ -1,9 +1,10 @@
 package com.letter.zeropwa.ui.main
 
 import android.content.Intent
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,23 +42,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.letter.zeropwa.R
 import com.letter.zeropwa.data.AppThemeState
@@ -69,6 +82,7 @@ import com.letter.zeropwa.ui.components.ExpressiveOverlayScreen
 import com.letter.zeropwa.ui.components.ExpressivePillTag
 import com.letter.zeropwa.ui.components.ExpressiveSectionHeader
 import com.letter.zeropwa.ui.settings.SettingsActivity
+import kotlinx.coroutines.isActive
 import java.io.File
 
 @Composable
@@ -88,6 +102,97 @@ fun HomeScreen(
     val shortcutMenuEnabled by AppThemeState.shortcutMenuEnabled.collectAsState()
     val pinnedCount = pwaList.count { it.isPinnedToShortcuts }
     val sortLabel = sortOrderLabel(currentSortOrder)
+
+    // 长按拖动排序：拖动期间用本地列表实时重排，松手后再一次性写入数据库
+    val lazyListState = rememberLazyListState()
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val itemSpacingPx = with(density) { 14.dp.toPx() }
+    val autoScrollEdgePx = with(density) { 96.dp.toPx() }
+    val autoScrollStepPx = with(density) { 10.dp.toPx() }
+
+    var draggingPwaId by remember { mutableStateOf<Long?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    var dragStartOrder by remember { mutableStateOf<List<Long>>(emptyList()) }
+    val displayList = remember { mutableStateListOf<PwaItem>().apply { addAll(pwaList) } }
+
+    LaunchedEffect(pwaList) {
+        if (draggingPwaId == null) {
+            displayList.clear()
+            displayList.addAll(pwaList)
+        }
+    }
+
+    fun swapIfCrossed() {
+        val currentId = draggingPwaId ?: return
+        val layoutInfo = lazyListState.layoutInfo
+        val draggedInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == currentId } ?: return
+        val fromIndex = displayList.indexOfFirst { it.id == currentId }
+        if (fromIndex < 0) return
+        val draggedCenter = draggedInfo.offset + dragOffset + draggedInfo.size / 2f
+        val nextItem = layoutInfo.visibleItemsInfo.firstOrNull {
+            it.index > draggedInfo.index && it.key is Long
+        }
+        val prevItem = layoutInfo.visibleItemsInfo.lastOrNull {
+            it.index < draggedInfo.index && it.key is Long
+        }
+        if (nextItem != null && draggedCenter > nextItem.offset + nextItem.size / 2f) {
+            val targetIndex = displayList.indexOfFirst { it.id == nextItem.key as Long }
+            if (targetIndex > fromIndex) {
+                displayList.add(targetIndex, displayList.removeAt(fromIndex))
+                // 卡片在布局中的基准位置上移了（被交换项的高度 + 间距），同步修正位移保持跟手
+                dragOffset -= nextItem.size + itemSpacingPx
+            }
+        } else if (prevItem != null && draggedCenter < prevItem.offset + prevItem.size / 2f) {
+            val targetIndex = displayList.indexOfFirst { it.id == prevItem.key as Long }
+            if (targetIndex in 0 until fromIndex) {
+                displayList.add(targetIndex, displayList.removeAt(fromIndex))
+                dragOffset += prevItem.size + itemSpacingPx
+            }
+        }
+    }
+
+    fun finishDrag(cancelled: Boolean) {
+        if (draggingPwaId == null) return
+        if (cancelled) {
+            val byId = displayList.associateBy { it.id }
+            val restored = dragStartOrder.mapNotNull { byId[it] }
+            if (restored.size == displayList.size) {
+                displayList.clear()
+                displayList.addAll(restored)
+            }
+        } else {
+            val reorderedIds = displayList.map { it.id }
+            if (reorderedIds != dragStartOrder) {
+                viewModel.reorderPwas(reorderedIds)
+            }
+        }
+        draggingPwaId = null
+        dragOffset = 0f
+    }
+
+    LaunchedEffect(draggingPwaId) {
+        val currentId = draggingPwaId ?: return@LaunchedEffect
+        while (isActive && draggingPwaId == currentId) {
+            val layoutInfo = lazyListState.layoutInfo
+            val draggedInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.key == currentId }
+            if (draggedInfo != null) {
+                val visualTop = draggedInfo.offset + dragOffset
+                val visualBottom = visualTop + draggedInfo.size
+                val scrollDelta = when {
+                    visualTop < layoutInfo.viewportStartOffset + autoScrollEdgePx -> -autoScrollStepPx
+                    visualBottom > layoutInfo.viewportEndOffset - autoScrollEdgePx -> autoScrollStepPx
+                    else -> 0f
+                }
+                if (scrollDelta != 0f) {
+                    val consumed = lazyListState.scrollBy(scrollDelta)
+                    dragOffset += consumed
+                    swapIfCrossed()
+                }
+            }
+            withFrameNanos { }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -117,6 +222,7 @@ fun HomeScreen(
                 )
             } else {
                 LazyColumn(
+                    state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .navigationBarsPadding(),
@@ -143,11 +249,52 @@ fun HomeScreen(
                             }
                         )
                     }
-                    items(pwaList, key = { it.id }) { pwa ->
+                    items(displayList, key = { it.id }) { pwa ->
+                        val isDragging = draggingPwaId == pwa.id
+                        val itemModifier = Modifier
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .then(if (isDragging) Modifier else Modifier.animateItem())
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    translationY = dragOffset
+                                    scaleX = 1.02f
+                                    scaleY = 1.02f
+                                }
+                            }
+                            .then(
+                                if (isDragging) {
+                                    Modifier.shadow(
+                                        elevation = 14.dp,
+                                        shape = RoundedCornerShape(28.dp),
+                                        clip = false
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .pointerInput(pwa.id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        draggingPwaId = pwa.id
+                                        dragOffset = 0f
+                                        dragStartOrder = displayList.map { it.id }
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragOffset += dragAmount.y
+                                        swapIfCrossed()
+                                    },
+                                    onDragEnd = { finishDrag(cancelled = false) },
+                                    onDragCancel = { finishDrag(cancelled = true) }
+                                )
+                            }
                         PwaItemCard(
                             pwa = pwa,
                             onClick = { viewModel.launchPwa(context, pwa.id, pwa.allowMultipleWindows) },
-                            onMoreClick = { selectedActionPwa = pwa }
+                            onMoreClick = { selectedActionPwa = pwa },
+                            modifier = itemModifier,
+                            isDragging = isDragging
                         )
                     }
                 }
@@ -377,25 +524,28 @@ private fun HomeHeroCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PwaItemCard(
     pwa: PwaItem,
     onClick: () -> Unit,
-    onMoreClick: () -> Unit
+    onMoreClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isDragging: Boolean = false
 ) {
     val iconFile = pwa.iconPath?.let { File(it) }
     val accent = pwa.themeColor?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onMoreClick
-            ),
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+        color = if (isDragging) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        }
     ) {
         Row(
             modifier = Modifier

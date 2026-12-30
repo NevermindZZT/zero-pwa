@@ -112,7 +112,7 @@
     <string name="sort_order_title">List Sort Order</string>
     <string name="sort_order_desc">Fixed manual ordering by default to prevent position drift</string>
     <string name="sort_manual">Custom Order</string>
-    <string name="sort_manual_desc">Fixed position; reorder manually or pin to top in action menu</string>
+    <string name="sort_manual_desc">Fixed position; long-press and drag to reorder, or pin to top in the action menu</string>
     <string name="sort_last_opened">Recently Used</string>
     <string name="sort_last_opened_desc">Automatically places recently used apps at the top</string>
     <string name="sort_name">App Name (A-Z)</string>

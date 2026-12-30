@@ -112,7 +112,7 @@
     <string name="sort_order_title">首页列表排序规则</string>
     <string name="sort_order_desc">默认使用固定手动排序，打开应用不会打乱列表位置</string>
     <string name="sort_manual">自定义排序</string>
-    <string name="sort_manual_desc">位置固定不漂移，支持在更多操作中手动上下移动或置顶</string>
+    <string name="sort_manual_desc">位置固定不漂移，长按卡片可拖动排序，也可在更多操作中置顶</string>
     <string name="sort_last_opened">最近使用优先</string>
     <string name="sort_last_opened_desc">每次打开过的应用自动置于首位</string>
     <string name="sort_name">应用名称 (A-Z)</string>
